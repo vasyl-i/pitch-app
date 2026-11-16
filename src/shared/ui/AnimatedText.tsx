@@ -16,7 +16,7 @@ const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
  * `textAlign`) in `style`, wide enough for the longest value. No gradient
  * mask, unlike white AppText.
  */
-export function AnimatedText({ text, color, variant = 'body', weight, style }: {
+export function AnimatedText({ text, color, variant = 'body', weight, style, animatedStyle }: {
   /** a shared or derived value */
   text: DerivedValue<string>;
   /** a fixed colour, or one that follows a shared or derived value */
@@ -25,6 +25,8 @@ export function AnimatedText({ text, color, variant = 'body', weight, style }: {
   weight?: TextWeight;
   /** layout: width, alignment, tabular numbers */
   style?: TextStyle;
+  /** extra UI-thread style (e.g. from useAnimatedStyle) */
+  animatedStyle?: object;
 }) {
   const { typography } = useTheme();
   const v = textVariants[variant];
@@ -48,7 +50,7 @@ export function AnimatedText({ text, color, variant = 'body', weight, style }: {
       underlineColorAndroid="transparent"
       defaultValue={initial}
       animatedProps={animatedProps}
-      style={[styles.base, font, style, typeof color === 'string' && { color }, animatedColor]}
+      style={[styles.base, font, style, typeof color === 'string' && { color }, animatedColor, animatedStyle]}
     />
   );
 }

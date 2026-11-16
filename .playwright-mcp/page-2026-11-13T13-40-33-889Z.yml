@@ -1,0 +1,165 @@
+- generic [active] [ref=f7e1]:
+  - navigation "Main" [ref=f7e2]:
+    - link "PitchGym" [ref=f7e3] [cursor=pointer]:
+      - /url: "#top"
+    - link "Get the app" [ref=f7e5] [cursor=pointer]:
+      - /url: "#download"
+  - main [ref=f7e6]:
+    - generic [ref=f7e9]:
+      - generic [ref=f7e10]:
+        - paragraph [ref=f7e11]: Singing app for iPhone and Android
+        - heading "Sing in tune with PitchGym" [level=1] [ref=f7e12]:
+          - generic [ref=f7e13]: Sing
+          - emphasis [ref=f7e17]: in
+          - emphasis [ref=f7e20]: tune
+          - generic [ref=f7e21]: with
+          - generic [ref=f7e23]: PitchGym
+        - paragraph [ref=f7e25]: Your vocal coach in your pocket. A real-time vocal pitch monitor, ear training and bite-sized music theory help you hit every note and see real progress.
+        - generic [ref=f7e26]:
+          - link "Download PitchGym on the App Store" [ref=f7e27] [cursor=pointer]:
+            - /url: https://apps.apple.com/app/id6799694369
+            - img "Download on the App Store" [ref=f7e28]
+          - link "Get PitchGym on Google Play" [ref=f7e29] [cursor=pointer]:
+            - /url: https://play.google.com/store/apps/details?id=app.anya.eargym
+            - img "Get it on Google Play" [ref=f7e30]
+        - paragraph [ref=f7e31]: Free to download · 7-day free trial of premium
+      - 'img "PitchGym on iPhone: a purple cat mascot singing, with the message Improve your pitch" [ref=f7e35]'
+    - region "What PitchGym helps you do" [ref=f7e36]:
+      - paragraph [ref=f7e38]: Train your ear. Hit notes accurately. See real progress.
+    - region "Features" [ref=f7e39]:
+      - generic [ref=f7e42]:
+        - article [ref=f7e43]:
+          - img "PitchGym vocal monitor drawing a live pitch line on the note F3, with accuracy and stability" [ref=f7e44]
+          - generic [ref=f7e45]: "01"
+          - heading "Real-time vocal pitch monitor" [level=3] [ref=f7e46]
+          - paragraph [ref=f7e47]: See your singing pitch as you sing. Instant visual feedback shows if you're sharp, flat or right on the note.
+        - article [ref=f7e48]:
+          - img "PitchGym exercise list with listen and sing drills" [ref=f7e49]
+          - generic [ref=f7e50]: "02"
+          - heading "Ear training that sticks" [level=3] [ref=f7e51]
+          - paragraph [ref=f7e52]: Listen, then sing it back. Train relative pitch with notes, intervals and melodies until hearing a note means hitting it.
+        - article [ref=f7e53]:
+          - img "PitchGym vocal range test capturing the lowest comfortable note" [ref=f7e54]
+          - generic [ref=f7e55]: "03"
+          - heading "A plan that fits your voice" [level=3] [ref=f7e56]
+          - paragraph [ref=f7e57]: A quick vocal range test sets up exercises in your range, so practice stays comfortable and safe for your voice.
+        - article [ref=f7e58]:
+          - img "PitchGym home screen with your progress and today's practice plan" [ref=f7e59]
+          - generic [ref=f7e60]: "04"
+          - heading "A daily plan, ready to go" [level=3] [ref=f7e61]
+          - paragraph [ref=f7e62]: "Open the app and today's plan is waiting: a few short exercises picked for your level that adapt as you improve."
+        - article [ref=f7e63]:
+          - img "PitchGym progress screen with pitch accuracy, perfect notes, practice time and a practice calendar" [ref=f7e64]
+          - generic [ref=f7e65]: "05"
+          - heading "See real progress" [level=3] [ref=f7e66]
+          - paragraph [ref=f7e67]: Track pitch accuracy, perfect notes, stability and practice time, and watch your practice days add up on the calendar.
+    - region "Listen. Sing. Get feedback." [ref=f7e68]:
+      - generic [ref=f7e69]:
+        - heading "Listen. Sing. Get feedback." [level=2] [ref=f7e70]
+        - paragraph [ref=f7e71]: Every drill takes a few seconds, so practice fits into any day.
+        - list [ref=f7e72]:
+          - listitem [ref=f7e73]:
+            - img "PitchGym playing the example melody of Mary Had a Little Lamb on a piano roll" [ref=f7e74]
+            - generic [ref=f7e75]: "01"
+            - heading "Listen to the example" [level=3] [ref=f7e76]
+            - paragraph [ref=f7e77]: Hear the notes and follow them on screen.
+          - listitem [ref=f7e78]:
+            - img "PitchGym pitch memory drill showing the sung note E3 with 95% accuracy" [ref=f7e79]
+            - generic [ref=f7e80]: "02"
+            - heading "Sing it back" [level=3] [ref=f7e81]
+            - paragraph [ref=f7e82]: Sing the note and watch your pitch and accuracy live.
+          - listitem [ref=f7e83]:
+            - 'img "PitchGym feedback screen: Love it! Just a touch flat" [ref=f7e84]'
+            - generic [ref=f7e85]: "03"
+            - heading "Get instant feedback" [level=3] [ref=f7e86]
+            - paragraph [ref=f7e87]: Know right away if you nailed it or were just a touch flat.
+    - region "Ear training and singing exercises" [ref=f7e88]:
+      - generic [ref=f7e89]:
+        - heading "Ear training and singing exercises" [level=2] [ref=f7e90]
+        - paragraph [ref=f7e91]: "Short drills that build a reliable ear and an accurate voice. Scales, arpeggios, chord tones and modes: music theory you learn with your voice instead of a textbook."
+        - list [ref=f7e92]:
+          - listitem [ref=f7e93]:
+            - generic [ref=f7e95]:
+              - strong [ref=f7e96]: Echo the note
+              - generic [ref=f7e97]: Hear a note and sing it back in any octave
+          - listitem [ref=f7e98]:
+            - generic [ref=f7e100]:
+              - strong [ref=f7e101]: Sing the interval
+              - generic [ref=f7e102]: Build intervals above and below a starting note
+          - listitem [ref=f7e103]:
+            - generic [ref=f7e105]:
+              - strong [ref=f7e106]: Chord tones
+              - generic [ref=f7e107]: Sing the notes of major and minor chords
+          - listitem [ref=f7e108]:
+            - generic [ref=f7e110]:
+              - strong [ref=f7e111]: Pitch memory
+              - generic [ref=f7e112]: Hold a note in your head and find it again
+          - listitem [ref=f7e113]:
+            - generic [ref=f7e115]:
+              - strong [ref=f7e116]: Echo the melody
+              - generic [ref=f7e117]: Repeat short melodies, scales and arpeggios
+          - listitem [ref=f7e118]:
+            - generic [ref=f7e120]:
+              - strong [ref=f7e121]: Major or minor?
+              - generic [ref=f7e122]: Tell chord qualities apart by ear
+    - region "Your voice stays on your device" [ref=f7e123]:
+      - generic [ref=f7e125]:
+        - heading "Your voice stays on your device" [level=2] [ref=f7e126]
+        - paragraph [ref=f7e127]:
+          - text: Pitch detection runs on your phone in real time. Raw microphone audio is never uploaded, stored on our servers or shared. Read the
+          - link "privacy policy" [ref=f7e128] [cursor=pointer]:
+            - /url: privacy-policy.html
+          - text: .
+    - region "Frequently asked questions" [ref=f7e129]:
+      - generic [ref=f7e130]:
+        - heading "Frequently asked questions" [level=2] [ref=f7e131]
+        - generic [ref=f7e132]:
+          - group [ref=f7e133]:
+            - generic "Is PitchGym free?" [ref=f7e134] [cursor=pointer]
+          - group [ref=f7e135]:
+            - generic "Does PitchGym record or upload my voice?" [ref=f7e136] [cursor=pointer]
+          - group [ref=f7e137]:
+            - generic "Do I need to know music theory?" [ref=f7e138] [cursor=pointer]
+          - group [ref=f7e139]:
+            - generic "How do I cancel my subscription?" [ref=f7e140] [cursor=pointer]
+          - group [ref=f7e141]:
+            - generic "How do I delete my account?" [ref=f7e142] [cursor=pointer]
+    - region "Start singing in tune today" [ref=f7e143]:
+      - generic [ref=f7e145]:
+        - 'img "PitchGym app icon: a smiling purple cat with a music note" [ref=f7e146]'
+        - heading "Start singing in tune today" [level=2] [ref=f7e147]
+        - paragraph [ref=f7e148]: A few minutes a day is enough. Download PitchGym and hear the difference.
+        - generic [ref=f7e149]:
+          - link "Download PitchGym on the App Store" [ref=f7e150] [cursor=pointer]:
+            - /url: https://apps.apple.com/app/id6799694369
+            - img "Download on the App Store" [ref=f7e151]
+          - link "Get PitchGym on Google Play" [ref=f7e152] [cursor=pointer]:
+            - /url: https://play.google.com/store/apps/details?id=app.anya.eargym
+            - img "Get it on Google Play" [ref=f7e153]
+        - paragraph [ref=f7e154]: Free to download · 7-day free trial of premium
+    - region "Need help?" [ref=f7e155]:
+      - generic [ref=f7e156]:
+        - heading "Need help?" [level=2] [ref=f7e157]
+        - paragraph [ref=f7e158]: Questions, feedback or a bug to report? Write to us and we'll get back to you.
+        - link "Email support" [ref=f7e159] [cursor=pointer]:
+          - /url: mailto:legal@anyabedrytska.com?subject=PitchGym%20support
+        - paragraph [ref=f7e160]: legal@anyabedrytska.com
+  - contentinfo [ref=f7e161]:
+    - generic [ref=f7e162]:
+      - generic [ref=f7e163]: © 2026 PitchGym by Anya Bedrytska
+      - paragraph [ref=f7e164]:
+        - text: Made by
+        - link "Anya Bedrytska" [ref=f7e165] [cursor=pointer]:
+          - /url: https://anyabedrytska.com/
+        - text: ","
+        - link "Vasyl Iliuchenko" [ref=f7e166] [cursor=pointer]:
+          - /url: https://www.linkedin.com/in/vasyl-iliuchenko
+    - navigation "Legal" [ref=f7e167]:
+      - link "Privacy policy" [ref=f7e168] [cursor=pointer]:
+        - /url: privacy-policy.html
+      - link "Terms of service" [ref=f7e169] [cursor=pointer]:
+        - /url: terms-of-service.html
+      - link "Delete account" [ref=f7e170] [cursor=pointer]:
+        - /url: delete-account.html
+      - link "Contact" [ref=f7e171] [cursor=pointer]:
+        - /url: mailto:legal@anyabedrytska.com

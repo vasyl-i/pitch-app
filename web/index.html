@@ -104,6 +104,10 @@
   }
   </script>
 
+  <link rel="preload" href="assets/img/screens/welcome.webp" as="image" type="image/webp" fetchpriority="high" />
+
+  <script>document.documentElement.classList.add('js', /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'is-ios' : /Android/.test(navigator.userAgent) ? 'is-android' : 'is-desktop');</script>
+
   <style>
     @font-face { font-family: 'Satoshi'; src: url('assets/fonts/Satoshi-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
     @font-face { font-family: 'Satoshi'; src: url('assets/fonts/Satoshi-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
@@ -117,9 +121,10 @@
       --surface-hover: rgba(255, 255, 255, 0.1);
       --surface-solid: #131319;
       --text-primary: #ffffff;
-      --text-secondary: rgba(255, 255, 255, 0.64);
-      --text-faint: #A1A0A5;
-      --accent: #C8DA59;
+      --text-secondary: #ffffff;
+      --sheen: linear-gradient(to right, #ffffff 0%, #ffffff 60%, rgba(255, 255, 255, 0.7) 100%);
+      --text-faint: rgba(255, 255, 255, 0.62);
+      --accent: #EEFF88;
       --accent-secondary: #8B7CFF;
       --on-accent: #000000;
       --glow-indigo: #7B7FE0;
@@ -141,10 +146,11 @@
 
       --font: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.35);
+      --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
 
     body {
       font-family: var(--font);
@@ -154,10 +160,12 @@
       background: var(--background);
       color: var(--text-primary);
       min-height: 100vh;
-      padding: env(safe-area-inset-top, 0px) var(--space-xl) env(safe-area-inset-bottom, 0px);
       overflow-x: hidden;
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
     }
+
+    .wrap { width: 100%; margin: 0 auto; padding: 0 clamp(var(--space-xl), 5vw, 96px); }
 
     /* Screen backdrop: lime burst from top-right fading through violet (gradient.screenBg) */
     .backdrop {
@@ -165,108 +173,296 @@
       inset: 0;
       pointer-events: none;
       z-index: 0;
-      background: radial-gradient(ellipse 102% 118% at 107% -19%, rgba(242, 255, 194, 0.22) 0%, rgba(121, 134, 255, 0.14) 31%, transparent 70%);
+      background: radial-gradient(ellipse 102% 118% at 107% -19%, rgba(242, 255, 194, 0.16) 0%, rgba(121, 134, 255, 0.12) 31%, transparent 70%);
     }
-    .glow { position: absolute; border-radius: 50%; filter: blur(100px); }
-    .glow-indigo { width: 380px; height: 380px; background: var(--glow-indigo); top: -100px; right: -80px; opacity: 0.25; }
-    .glow-lavender { width: 280px; height: 280px; background: var(--glow-lavender); top: 55%; left: -100px; opacity: 0.16; }
-    .glow-blue { width: 220px; height: 220px; background: var(--glow-blue); top: 35%; right: -60px; opacity: 0.1; }
-    .glow-coral { width: 200px; height: 200px; background: var(--glow-coral); bottom: -60px; right: 20%; opacity: 0.12; }
 
-    main, footer { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; }
+    /* White text that fades slightly to the right, like the app's AppText sheen */
+    h2, .eyebrow, .step-num, h3, .lede, .section-lede, .step p, .drill-card p, .privacy p, .exercise strong, .exercise span, .faq summary, .faq details p, .store-note, .nav-links a, .contact-address {
+      padding-bottom: 0.2em;
+      margin-bottom: -0.2em;
+      background: var(--sheen);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+    .exercise span, .faq details p, .store-note, .nav-links a { background: linear-gradient(to right, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.92) 60%, rgba(255,255,255,0.62) 100%); -webkit-background-clip: text; background-clip: text; }
+    .nav-links a:hover { -webkit-text-fill-color: transparent; }
+    /* Headline: one sheen over the whole block via a mask, so the per-word animations stay */
+    h1 { color: #fff; padding-bottom: 0.2em; margin-bottom: calc(var(--space-lg) - 0.2em); -webkit-mask-image: var(--sheen); mask-image: var(--sheen); }
+    .statement-text { color: #fff; }
+    #how .wrap > h2, #exercises .wrap > h2, #faq .wrap > h2, #how .section-lede, #exercises .section-lede, #faq .section-lede { text-align: center; }
+    #how .section-lede, #exercises .section-lede, #faq .section-lede { margin-left: auto; margin-right: auto; }
+
+    main, footer { position: relative; z-index: 1; }
+    main { overflow-x: clip; }
 
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-sm); }
 
+    /* Scroll progress */
+    .progress {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      z-index: 60;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+    }
+
+    /* Floating nav */
+    .nav {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: var(--space-xl);
+      padding: 8px 8px 8px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(19, 19, 25, 0.72);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow-soft);
+      white-space: nowrap;
+    }
+    .nav-brand { display: flex; align-items: center; gap: 10px; color: var(--text-primary); font-weight: 700; }
+    .nav-brand:hover { text-decoration: none; }
+    .nav-brand img { width: 32px; height: 32px; border-radius: 9px; }
+    .nav-links { display: flex; gap: var(--space-xl); }
+    .nav-links a { color: var(--text-secondary); font-weight: 500; font-size: 14px; line-height: 20px; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--text-primary); text-decoration: none; }
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      height: 40px;
+      padding: 0 20px;
+      border-radius: var(--radius-pill);
+      background: #ffffff;
+      color: var(--on-accent);
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 20px;
+      transition: transform 0.2s;
+    }
+    .nav-cta:hover { text-decoration: none; transform: scale(1.04); }
+
     /* Hero */
     .hero {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100svh;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      text-align: center;
-      padding: 72px 0 56px;
+      padding: 104px 0 48px;
+      overflow: hidden;
     }
-    .app-icon {
-      width: 140px;
-      height: 140px;
-      border-radius: 32px;
-      margin-bottom: var(--space-xl);
-      box-shadow: 0 12px 40px rgba(123, 127, 224, 0.35);
-      animation: float 4s ease-in-out infinite;
+    .hero-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-mask-image: linear-gradient(#000 70%, transparent);
+      mask-image: linear-gradient(#000 70%, transparent);
     }
-    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-    @media (prefers-reduced-motion: reduce) { .app-icon { animation: none; } html { scroll-behavior: auto; } }
-
+    .hero-grid {
+      position: relative;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      align-items: center;
+      gap: var(--space-xxl);
+    }
     .eyebrow {
       font-weight: 500;
       font-size: 14px;
       line-height: 20px;
-      color: var(--accent);
       margin-bottom: var(--space-md);
     }
     h1 {
       font-weight: 900;
-      font-size: 56px;
-      line-height: 68px;
-      padding-bottom: 4px;
-      letter-spacing: -1.2px;
-      margin-bottom: var(--space-lg);
-      background: linear-gradient(135deg, #fff 0%, rgba(255, 255, 255, 0.75) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
+      font-size: 68px;
+      line-height: 76px;
+      letter-spacing: -1.6px;
+      margin-bottom: calc(var(--space-lg) - 0.2em);
     }
+    h1 em { font-style: normal; }
+    .hw { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.24em; margin-bottom: -0.24em; }
+    .hw > span { display: inline-block; transform: translateY(115%); animation: rise 0.9s var(--ease) forwards; animation-delay: calc(var(--i) * 70ms + 80ms); }
+    @keyframes rise { to { transform: none; } }
+    .fade-up { opacity: 0; transform: translateY(18px); animation: fadeUp 0.8s var(--ease) forwards; animation-delay: var(--d, 0.4s); }
+    @keyframes fadeUp { to { opacity: 1; transform: none; } }
+
     .lede {
       font-size: 18px;
       line-height: 28px;
       color: var(--text-secondary);
       max-width: 520px;
-      margin-bottom: var(--space-xxl);
+      margin-bottom: 40px;
     }
-    .store-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-md); }
-    .store-badge { display: inline-block; line-height: 0; transition: transform 0.2s; }
-    .store-badge:hover { transform: translateY(-2px); }
+    .store-badges { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+    .store-badge { display: inline-block; line-height: 0; border-radius: 10px; transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+    .store-badge:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(139, 124, 255, 0.4); }
     .store-badge img { height: 56px; width: auto; }
-    .store-note { margin-top: var(--space-md); font-size: 14px; line-height: 20px; color: var(--text-faint); }
+    .store-note { margin-top: var(--space-xl); font-size: 14px; line-height: 20px; color: var(--text-faint); }
+
+    /* Hero stage: three phones in 3D over a glowing orb */
+    .hero-stage {
+      position: relative;
+      height: 640px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+    }
+    .orb {
+      position: absolute;
+      width: 720px;
+      height: 720px;
+      border-radius: 50%;
+      background: radial-gradient(circle closest-side, rgba(139, 124, 255, 0.6) 0%, rgba(123, 127, 224, 0.42) 45%, rgba(123, 127, 224, 0.14) 75%, transparent 100%);
+    }
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+      animation: spin 28s linear infinite;
+    }
+    .ring::after {
+      content: '';
+      position: absolute;
+      top: 50%; left: -5px;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 18px 4px rgba(238, 255, 136, 0.55);
+    }
+    .ring-a { width: 520px; height: 520px; }
+    .ring-b { width: 660px; height: 660px; animation-duration: 44s; animation-direction: reverse; }
+    .ring-b::after { background: var(--accent-secondary); box-shadow: 0 0 18px 4px rgba(139, 124, 255, 0.6); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .phones {
+      position: relative;
+      width: 290px;
+      aspect-ratio: 600 / 1226;
+      transform-style: preserve-3d;
+      transform: translateY(calc(var(--sy, 0) * -40px)) rotateX(calc(6deg + var(--rx, 0deg))) rotateY(calc(-14deg + var(--ry, 0deg) + var(--sy, 0) * 22deg));
+      transition: transform 0.25s ease-out;
+      will-change: transform;
+    }
+    .phone {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      animation: float 6s ease-in-out infinite;
+      filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.5));
+    }
+    .phone-c { transform: translateZ(70px); }
+    .phone-l { transform: translate3d(-64%, 5%, -90px) rotateY(22deg) rotateZ(-7deg) scale(0.86); animation-delay: -2s; opacity: 0.9; }
+    .phone-r { transform: translate3d(64%, 5%, -90px) rotateY(-22deg) rotateZ(7deg) scale(0.86); animation-delay: -4s; opacity: 0.9; }
+    @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+
+    /* Statement: words light up as you scroll */
+    .statement { padding: 96px 0; }
+    .statement-text {
+      font-weight: 700;
+      font-size: 60px;
+      line-height: 76px;
+      letter-spacing: -1.2px;
+      max-width: 1280px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .sw { transition: opacity 0.25s linear; }
 
     /* Sections */
-    section { padding: 48px 0; }
+    section { padding: 64px 0; }
     h2 {
       font-weight: 700;
-      font-size: 32px;
-      line-height: 40px;
-      letter-spacing: -0.3px;
+      font-size: 40px;
+      line-height: 48px;
+      letter-spacing: -0.6px;
       margin-bottom: var(--space-md);
     }
     .section-lede {
-      font-size: 16px;
-      line-height: 24px;
+      font-size: 18px;
+      line-height: 28px;
       color: var(--text-secondary);
       max-width: 620px;
       margin-bottom: var(--space-xl);
     }
 
-    .grid { display: grid; gap: var(--space-lg); grid-template-columns: repeat(2, 1fr); }
+    /* Reveal on scroll (only hidden when JS is running) */
+    .js [data-reveal] { opacity: 0; transform: translateY(26px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); transition-delay: var(--d, 0s); }
+    .js [data-reveal="phone"] { transform: perspective(900px) rotateY(-26deg) translateY(30px); transition-duration: 0.9s; }
+    .js [data-reveal].in { opacity: 1; transform: none; }
+
+    /* Showcase: sticky phone, screens swap as the steps scroll by */
+    .show-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+    .show-sticky {
+      order: 2;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+    }
+    .show-glow {
+      position: absolute;
+      width: 640px; height: 640px;
+      border-radius: 50%;
+      background: radial-gradient(circle closest-side, rgba(139, 124, 255, 0.55) 0%, rgba(123, 127, 224, 0.36) 45%, rgba(123, 127, 224, 0.12) 78%, transparent 100%);
+    }
+    .show-phone {
+      position: relative;
+      height: min(74vh, 640px);
+      aspect-ratio: 600 / 1226;
+      transform: rotateX(4deg) rotateY(var(--tilt, -14deg));
+      transition: transform 0.9s var(--ease);
+      filter: drop-shadow(0 30px 40px rgba(0, 0, 0, 0.5));
+    }
+    .show-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transform: translateY(24px) scale(0.96);
+      transition: opacity 0.45s ease, transform 0.6s var(--ease);
+    }
+    .show-img.active { opacity: 1; transform: none; }
+    .step {
+      min-height: 39vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0.28;
+      transition: opacity 0.4s ease;
+    }
+    .step.active { opacity: 1; }
+    .step-phone { display: none; }
+    .step-num { font-weight: 700; font-size: 14px; line-height: 20px; margin-bottom: var(--space-md); }
+    .step h3 { font-weight: 700; font-size: 32px; line-height: 40px; letter-spacing: -0.3px; margin-bottom: var(--space-md); }
+    .step p { font-size: 18px; line-height: 28px; color: var(--text-secondary); max-width: 440px; }
+
+    /* How a drill works: three phones in a row (a swipeable row on phones) */
+    .drill { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-xxl); margin-top: var(--space-xxl); }
+    .drill-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 48px; }
+    .drill-card:nth-child(2) { padding-top: 0; }
+    .drill-card img { width: min(100%, 240px); height: auto; margin-bottom: var(--space-xl); filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.5)); }
+    .drill-card .step-num { margin-bottom: var(--space-sm); }
+    .drill-card h3 { font-weight: 700; font-size: 20px; line-height: 28px; margin-bottom: var(--space-sm); }
+    .drill-card p { color: var(--text-secondary); max-width: 280px; }
 
     /* Cards: translucent fill + soft shadow, no borders */
-    .card {
-      background: var(--surface);
-      border-radius: var(--radius-lg);
-      padding: var(--space-xl);
-      box-shadow: var(--shadow-soft);
-      backdrop-filter: blur(30px);
-      -webkit-backdrop-filter: blur(30px);
-    }
-    .card h3 {
-      font-weight: 700;
-      font-size: 18px;
-      line-height: 24px;
-      margin: var(--space-lg) 0 var(--space-sm);
-    }
-    .card p { font-size: 16px; line-height: 24px; color: var(--text-secondary); }
-
-    /* Mirrors the exercise icon tile in ExerciseRow.tsx */
     .bubble {
       flex-shrink: 0;
       width: 56px;
@@ -281,8 +477,9 @@
     .bubble img { display: block; width: 56px; height: 56px; object-fit: contain; }
     .bubble.inset img { width: 48px; height: 48px; }
 
-    .exercise-list { list-style: none; display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .exercise-list { list-style: none; display: grid; gap: var(--space-md); grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1100px; margin: 0 auto; }
     .exercise {
+      position: relative;
       display: flex;
       align-items: center;
       gap: var(--space-lg);
@@ -290,19 +487,32 @@
       border-radius: var(--radius-lg);
       padding: var(--space-lg);
       box-shadow: var(--shadow-soft);
+      overflow: hidden;
     }
+    /* Spotlight that follows the pointer */
+    .spot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(139, 124, 255, 0.28), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .spot:hover::before { opacity: 1; }
+    .exercise .bubble { transition: transform 0.3s var(--ease); }
+    .exercise:hover .bubble { transform: scale(1.1) rotate(-4deg); }
     .exercise strong { display: block; font-weight: 700; font-size: 16px; line-height: 22px; }
     .exercise span { display: block; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 
     .privacy {
-      display: flex;
-      gap: var(--space-xl);
-      align-items: center;
-      background: rgba(200, 218, 89, 0.08);
+      position: relative;
+      background: rgba(139, 124, 255, 0.12);
       border-radius: var(--radius-lg);
       padding: var(--space-xxl);
+      overflow: hidden;
     }
-    .privacy p { color: var(--text-secondary); }
+    .privacy p { color: var(--text-secondary); max-width: 640px; }
     .privacy h2 { font-size: 26px; line-height: 32px; }
 
     /* FAQ */
@@ -311,7 +521,9 @@
       background: var(--surface);
       border-radius: var(--radius-lg);
       padding: var(--space-lg) var(--space-xl);
+      transition: background 0.2s;
     }
+    .faq details:hover { background: var(--surface-hover); }
     .faq summary {
       cursor: pointer;
       list-style: none;
@@ -337,15 +549,43 @@
     .faq details[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
     .faq details p { margin-top: var(--space-md); color: var(--text-secondary); }
 
+    /* Final call to action */
+    .cta {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 88px var(--space-xl);
+      border-radius: 40px;
+      background:
+        radial-gradient(ellipse 90% 120% at 100% 0%, rgba(139, 124, 255, 0.3) 0%, rgba(121, 134, 255, 0.2) 38%, transparent 75%),
+        var(--surface);
+      box-shadow: var(--shadow-soft);
+      overflow: hidden;
+    }
+    .cta .app-icon {
+      width: 112px;
+      height: 112px;
+      border-radius: 26px;
+      margin-bottom: var(--space-xl);
+      box-shadow: 0 12px 40px rgba(123, 127, 224, 0.45);
+      animation: float 4s ease-in-out infinite;
+    }
+    .cta h2 { font-weight: 900; font-size: 48px; line-height: 56px; letter-spacing: -1px; }
+    .cta .section-lede { margin-left: auto; margin-right: auto; }
+    .cta .store-badges { justify-content: center; margin-top: var(--space-xl); }
+
     /* Contact */
     .contact { text-align: center; }
-    .contact .section-lede { margin-left: auto; margin-right: auto; }
+    .contact h2 { font-size: 32px; line-height: 40px; }
+    .contact .section-lede { margin-left: auto; margin-right: auto; font-size: 16px; line-height: 24px; }
     .button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: var(--space-sm);
-      height: 58px;
+      height: 46px;
       padding: 0 var(--space-xxl);
       border-radius: var(--radius-pill);
       background: var(--text-primary);
@@ -359,6 +599,36 @@
     .button:active { opacity: 0.8; }
     .contact-address { margin-top: var(--space-md); font-size: 14px; line-height: 20px; color: var(--text-faint); }
 
+    /* Floating download dock: appears once the hero badges scroll away */
+    .dock {
+      position: fixed;
+      right: 20px;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: var(--space-lg);
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(19, 19, 25, 0.86);
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(24px);
+      transition: opacity 0.35s ease, transform 0.35s var(--ease), visibility 0s 0.35s;
+    }
+    .dock.show { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+    .dock-text { display: none; }
+    .dock-text strong { display: block; font-weight: 700; font-size: 16px; line-height: 22px; }
+    .dock-text span { display: block; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+    .dock .store-badges { flex-wrap: nowrap; gap: var(--space-sm); }
+    .dock .store-badge img { height: 44px; }
+    .is-ios .dock .gp, .is-android .dock .as { display: none; }
+    .is-desktop .dock .dock-text { display: none; }
+    .is-desktop .dock { justify-content: center; }
+
     /* Footer */
     footer {
       display: flex;
@@ -366,8 +636,8 @@
       gap: var(--space-lg);
       justify-content: space-between;
       align-items: center;
-      padding: var(--space-xxl) 0 40px;
-      margin-top: var(--space-xl);
+      margin: var(--space-xl) auto 0;
+      padding: var(--space-xxl) clamp(var(--space-xl), 5vw, 96px) 112px;
       font-size: 14px;
       line-height: 20px;
       color: var(--text-faint);
@@ -379,106 +649,263 @@
     .credits a { color: var(--text-secondary); }
     .credits a:hover { color: var(--text-primary); }
 
+    @media (max-width: 1000px) {
+      h1 { font-size: 56px; line-height: 64px; }
+      .phones { width: 240px; }
+      .hero-stage { height: 540px; }
+      .orb { width: 580px; height: 580px; }
+      .ring-a { width: 430px; height: 430px; }
+      .ring-b { width: 540px; height: 540px; }
+      .statement-text { font-size: 46px; line-height: 60px; }
+    }
+
+    @media (max-width: 860px) {
+      .exercise-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-links { display: none; }
+      .nav { gap: var(--space-lg); }
+      .hero { padding: 116px 0 24px; align-items: flex-start; min-height: 0; clip-path: inset(0); --fit-h: calc((100vw - 32px) / 2.5 * 2.05); --stage-h: min(max(250px, calc(100vh - 460px)), calc(var(--fit-h) - 24px)); }
+      @supports (height: 100svh) { .hero { --stage-h: min(max(250px, calc(100svh - 460px)), calc(var(--fit-h) - 24px)); } }
+      .hero-grid { grid-template-columns: 1fr; gap: var(--space-lg); text-align: center; }
+      .hero-copy { display: flex; flex-direction: column; align-items: center; }
+      .store-badges { justify-content: center; }
+      /* Mobile hero: phones on top, fading out under the headline and store badges */
+      .hero-canvas { height: calc(var(--stage-h) + 130px); opacity: 0.5; }
+      .hero-stage { order: -1; height: var(--stage-h); align-items: flex-start; }
+      .hero-stage::after {
+        content: '';
+        position: absolute;
+        left: -24px; right: -24px; bottom: -120px;
+        height: 260px;
+        background: linear-gradient(to bottom, rgba(8, 7, 12, 0) 0%, rgba(8, 7, 12, 0.9) 36%, var(--background) 58%);
+        pointer-events: none;
+      }
+      .hero-copy { position: relative; z-index: 2; margin-top: -44px; }
+      .phones { width: auto; height: min(calc(var(--stage-h) + 24px), 450px, var(--fit-h)); }
+      .phone { filter: none; }
+      .orb { width: 440px; height: 440px; top: calc(var(--stage-h) / 2 - 220px); opacity: 0.7; }
+      .ring { display: none; }
+      .show-grid { display: block; }
+      .show-sticky { display: none; }
+      .step { min-height: 0; opacity: 1; padding: var(--space-xxl) 0; align-items: center; text-align: center; }
+      .step-phone { display: block; width: min(62vw, 250px); height: auto; margin-bottom: var(--space-xl); filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.5)); }
+      .drill { display: flex; gap: var(--space-lg); overflow-x: auto; scroll-snap-type: x mandatory; margin: var(--space-xl) calc(-1 * var(--space-xl)) 0; padding: 0 var(--space-xl) var(--space-sm); scrollbar-width: none; }
+      .drill::-webkit-scrollbar { display: none; }
+      .drill-card, .drill-card:nth-child(2) { flex: 0 0 64%; scroll-snap-align: center; padding-top: 0; }
+      .drill-card img { width: min(100%, 210px); filter: none; }
+      .step h3 { font-size: 26px; line-height: 32px; }
+      .step p { font-size: 16px; line-height: 24px; }
+    }
+
     @media (max-width: 600px) {
-      .hero { padding: 48px 0 32px; }
-      .grid { grid-template-columns: 1fr; }
-      h1 { font-size: 40px; line-height: 50px; }
-      .lede { font-size: 16px; line-height: 24px; }
-      h2 { font-size: 26px; line-height: 32px; }
-      section { padding: 32px 0; }
-      .privacy { flex-direction: column; align-items: flex-start; padding: var(--space-xl); }
+      .exercise-list { grid-template-columns: 1fr; }
+      h1 { font-size: 42px; line-height: 48px; letter-spacing: -1px; }
+      .lede { font-size: 16px; line-height: 24px; margin-bottom: var(--space-xl); }
+      .store-badge img { height: 50px; }
+      h2 { font-size: 28px; line-height: 34px; }
+      .section-lede { font-size: 16px; line-height: 24px; }
+      section { padding: 40px 0; }
+      .statement { padding: 56px 0; }
+      .statement-text { font-size: 32px; line-height: 44px; letter-spacing: -0.5px; }
+      .privacy { padding: var(--space-xl); }
+      .cta { padding: 48px var(--space-lg); border-radius: 32px; }
+      .cta h2 { font-size: 34px; line-height: 40px; }
+      .dock-text { display: block; }
+      .dock { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); justify-content: space-between; padding: 10px 10px 10px 16px; }
       footer { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (max-width: 380px) {
+      .dock-text span { display: none; }
+    }
+
+    @media (max-width: 350px) {
+      .hero .store-badges, .cta .store-badges { gap: var(--space-sm); }
+      .hero .store-badge img, .cta .store-badge img { height: 44px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hw > span, .fade-up { animation: none; opacity: 1; transform: none; }
+      .phone, .ring, .cta .app-icon { animation: none; }
+      .phones, .show-phone, .show-img { transition: none; }
+      .js [data-reveal] { opacity: 1; transform: none; transition: none; }
     }
   </style>
 </head>
 <body>
-  <div class="backdrop" aria-hidden="true">
-    <div class="glow glow-indigo"></div>
-    <div class="glow glow-lavender"></div>
-    <div class="glow glow-blue"></div>
-    <div class="glow glow-coral"></div>
-  </div>
+  <div class="progress" aria-hidden="true"></div>
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <nav class="nav" aria-label="Main">
+    <a class="nav-brand" href="#top"><img src="assets/img/app-icon.webp" width="32" height="32" alt="" /><span>PitchGym</span></a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#exercises">Exercises</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a class="nav-cta" href="#download" data-store-link>Get the app</a>
+  </nav>
 
   <main>
-    <header class="hero">
-      <img class="app-icon" src="assets/img/app-icon.webp" width="140" height="140" alt="PitchGym app icon: a smiling purple cat with a music note" fetchpriority="high" />
-      <p class="eyebrow">Singing app for iPhone and Android</p>
-      <h1>Sing in tune with PitchGym</h1>
-      <p class="lede">
-        Your vocal coach in your pocket. A real-time vocal pitch monitor, ear training and bite-sized music theory help you hit every note and see real progress.
-      </p>
-      <div class="store-badges">
-        <a class="store-badge" href="https://apps.apple.com/app/id6799694369" aria-label="Download PitchGym on the App Store">
-          <img src="assets/img/app-store-badge.svg" width="168" height="56" alt="Download on the App Store" />
-        </a>
-        <a class="store-badge" href="https://play.google.com/store/apps/details?id=app.anya.eargym" aria-label="Get PitchGym on Google Play">
-          <img src="assets/img/google-play-badge.svg" width="168" height="56" alt="Get it on Google Play" />
-        </a>
+    <header class="hero" id="top">
+      <canvas class="hero-canvas" aria-hidden="true"></canvas>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow fade-up" style="--d: 0s">Singing app for iPhone and Android</p>
+          <h1>
+            <span class="hw" style="--i: 0"><span>Sing</span></span>
+            <span class="hw" style="--i: 1"><span><em>in</em></span></span>
+            <span class="hw" style="--i: 2"><span><em>tune</em></span></span>
+            <span class="hw" style="--i: 3"><span>with</span></span>
+            <span class="hw" style="--i: 4"><span>PitchGym</span></span>
+          </h1>
+          <p class="lede fade-up" style="--d: 0.45s">
+            Your vocal coach in your pocket. A real-time vocal pitch monitor, ear training and bite-sized music theory help you hit every note and see real progress.
+          </p>
+          <div class="store-badges fade-up" id="hero-badges" style="--d: 0.55s">
+            <a class="store-badge as" href="https://apps.apple.com/app/id6799694369" aria-label="Download PitchGym on the App Store">
+              <img src="assets/img/app-store-badge.svg" width="168" height="56" alt="Download on the App Store" />
+            </a>
+            <a class="store-badge gp" href="https://play.google.com/store/apps/details?id=app.anya.eargym" aria-label="Get PitchGym on Google Play">
+              <img src="assets/img/google-play-badge.svg" width="168" height="56" alt="Get it on Google Play" />
+            </a>
+          </div>
+          <p class="store-note fade-up" style="--d: 0.65s">Free to download · 7-day free trial of premium</p>
+        </div>
+
+        <div class="hero-stage fade-up" style="--d: 0.3s">
+          <div class="orb" aria-hidden="true"></div>
+          <div class="ring ring-a" aria-hidden="true"></div>
+          <div class="ring ring-b" aria-hidden="true"></div>
+          <div class="phones" id="phones">
+            <img class="phone phone-l" src="assets/img/screens/home.webp" width="600" height="1226" alt="" />
+            <img class="phone phone-r" src="assets/img/screens/follow.webp" width="600" height="1226" alt="" />
+            <img class="phone phone-c" src="assets/img/screens/welcome.webp" width="600" height="1226" alt="PitchGym on iPhone: a purple cat mascot singing, with the message Improve your pitch" fetchpriority="high" />
+          </div>
+        </div>
       </div>
-      <p class="store-note">Free to download · 7-day free trial of premium</p>
     </header>
 
-    <section id="features" aria-labelledby="features-title">
-      <h2 id="features-title">Everything you need to sing on pitch</h2>
-      <p class="section-lede">Built for beginner and intermediate singers. Practise a few minutes a day and hear the difference.</p>
-      <div class="grid">
-        <article class="card">
-          <div class="bubble"><img src="assets/img/SingTheScale.webp" width="56" height="56" alt="" /></div>
-          <h3>Real-time vocal pitch monitor</h3>
-          <p>See your singing pitch as you sing. Instant visual feedback shows if you're sharp, flat or right on the note.</p>
-        </article>
-        <article class="card">
-          <div class="bubble"><img src="assets/img/EchoTheNote.webp" width="56" height="56" alt="" /></div>
-          <h3>Ear training that sticks</h3>
-          <p>Listen, then sing it back. Train relative pitch with notes, intervals and melodies until hearing a note means hitting it.</p>
-        </article>
-        <article class="card">
-          <div class="bubble"><img src="assets/img/ChordTones.webp" width="56" height="56" alt="" /></div>
-          <h3>Music theory you can sing</h3>
-          <p>Scales, arpeggios, chord tones and modes, learned with your voice instead of a textbook.</p>
-        </article>
-        <article class="card">
-          <div class="bubble"><img src="assets/img/SingTheInterval.webp" width="56" height="56" alt="" /></div>
-          <h3>A plan that fits your voice</h3>
-          <p>A quick vocal range test sets up exercises in your range. Daily plans adapt as you improve, and progress stats keep you motivated.</p>
-        </article>
+    <section class="statement" aria-label="What PitchGym helps you do">
+      <div class="wrap">
+        <p class="statement-text" id="statement">Train your ear. Hit notes accurately. See real progress.</p>
+      </div>
+    </section>
+
+    <section id="features" aria-label="Features">
+      <div class="wrap">
+
+        <div class="show-grid">
+          <div class="show-sticky" aria-hidden="true">
+            <div class="show-glow"></div>
+            <div class="show-phone" id="show-phone">
+              <img class="show-img active" src="assets/img/screens/monitor.webp" width="600" height="1226" alt="" loading="lazy" />
+              <img class="show-img" src="assets/img/screens/exercises.webp" width="600" height="1226" alt="" loading="lazy" />
+              <img class="show-img" src="assets/img/screens/range.webp" width="600" height="1226" alt="" loading="lazy" />
+              <img class="show-img" src="assets/img/screens/home.webp" width="600" height="1226" alt="" loading="lazy" />
+              <img class="show-img" src="assets/img/screens/progress.webp" width="600" height="1226" alt="" loading="lazy" />
+            </div>
+          </div>
+
+          <div class="show-steps">
+            <article class="step active">
+              <img class="step-phone" data-reveal="phone" src="assets/img/screens/monitor.webp" width="600" height="1226" alt="PitchGym vocal monitor drawing a live pitch line on the note F3, with accuracy and stability" loading="lazy" />
+              <span class="step-num">01</span>
+              <h3>Real-time vocal pitch monitor</h3>
+              <p>See your singing pitch as you sing. Instant visual feedback shows if you're sharp, flat or right on the note.</p>
+            </article>
+            <article class="step">
+              <img class="step-phone" data-reveal="phone" src="assets/img/screens/exercises.webp" width="600" height="1226" alt="PitchGym exercise list with listen and sing drills" loading="lazy" />
+              <span class="step-num">02</span>
+              <h3>Ear training that sticks</h3>
+              <p>Listen, then sing it back. Train relative pitch with notes, intervals and melodies until hearing a note means hitting it.</p>
+            </article>
+            <article class="step">
+              <img class="step-phone" data-reveal="phone" src="assets/img/screens/range.webp" width="600" height="1226" alt="PitchGym vocal range test capturing the lowest comfortable note" loading="lazy" />
+              <span class="step-num">03</span>
+              <h3>A plan that fits your voice</h3>
+              <p>A quick vocal range test sets up exercises in your range, so practice stays comfortable and safe for your voice.</p>
+            </article>
+            <article class="step">
+              <img class="step-phone" data-reveal="phone" src="assets/img/screens/home.webp" width="600" height="1226" alt="PitchGym home screen with your progress and today's practice plan" loading="lazy" />
+              <span class="step-num">04</span>
+              <h3>A daily plan, ready to go</h3>
+              <p>Open the app and today's plan is waiting: a few short exercises picked for your level that adapt as you improve.</p>
+            </article>
+            <article class="step">
+              <img class="step-phone" data-reveal="phone" src="assets/img/screens/progress.webp" width="600" height="1226" alt="PitchGym progress screen with pitch accuracy, perfect notes, practice time and a practice calendar" loading="lazy" />
+              <span class="step-num">05</span>
+              <h3>See real progress</h3>
+              <p>Track pitch accuracy, perfect notes, stability and practice time, and watch your practice days add up on the calendar.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title" data-reveal>Listen. Sing. Get feedback.</h2>
+        <p class="section-lede" data-reveal style="--d: 0.08s">Every drill takes a few seconds, so practice fits into any day.</p>
+        <ol class="drill">
+          <li class="drill-card" data-reveal>
+            <img src="assets/img/screens/pitch.webp" width="600" height="1226" alt="PitchGym playing the example melody of Mary Had a Little Lamb on a piano roll" loading="lazy" />
+            <span class="step-num">01</span>
+            <h3>Listen to the example</h3>
+            <p>Hear the notes and follow them on screen.</p>
+          </li>
+          <li class="drill-card" data-reveal style="--d: 0.1s">
+            <img src="assets/img/screens/sing.webp" width="600" height="1226" alt="PitchGym pitch memory drill showing the sung note E3 with 95% accuracy" loading="lazy" />
+            <span class="step-num">02</span>
+            <h3>Sing it back</h3>
+            <p>Sing the note and watch your pitch and accuracy live.</p>
+          </li>
+          <li class="drill-card" data-reveal style="--d: 0.2s">
+            <img src="assets/img/screens/feedback.webp" width="600" height="1226" alt="PitchGym feedback screen: Love it! Just a touch flat" loading="lazy" />
+            <span class="step-num">03</span>
+            <h3>Get instant feedback</h3>
+            <p>Know right away if you nailed it or were just a touch flat.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
     <section id="exercises" aria-labelledby="exercises-title">
-      <h2 id="exercises-title">Ear training and singing exercises</h2>
-      <p class="section-lede">Short drills that build a reliable ear and an accurate voice.</p>
-      <ul class="exercise-list">
-        <li class="exercise">
-          <div class="bubble"><img src="assets/img/EchoTheNote.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Echo the note</strong><span>Hear a note and sing it back in any octave</span></div>
-        </li>
-        <li class="exercise">
-          <div class="bubble"><img src="assets/img/SingTheInterval.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Sing the interval</strong><span>Build intervals above and below a starting note</span></div>
-        </li>
-        <li class="exercise">
-          <div class="bubble"><img src="assets/img/ChordTones.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Chord tones</strong><span>Sing the notes of major and minor chords</span></div>
-        </li>
-        <li class="exercise">
-          <div class="bubble inset"><img src="assets/img/PitchMemory.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Pitch memory</strong><span>Hold a note in your head and find it again</span></div>
-        </li>
-        <li class="exercise">
-          <div class="bubble"><img src="assets/img/SingTheScale.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Echo the melody</strong><span>Repeat short melodies, scales and arpeggios</span></div>
-        </li>
-        <li class="exercise">
-          <div class="bubble"><img src="assets/img/ChordTones.webp" width="56" height="56" alt="" /></div>
-          <div><strong>Major or minor?</strong><span>Tell chord qualities apart by ear</span></div>
-        </li>
-      </ul>
+      <div class="wrap narrow">
+        <h2 id="exercises-title" data-reveal>Ear training and singing exercises</h2>
+        <p class="section-lede" data-reveal style="--d: 0.08s">Short drills that build a reliable ear and an accurate voice. Scales, arpeggios, chord tones and modes: music theory you learn with your voice instead of a textbook.</p>
+        <ul class="exercise-list">
+          <li class="exercise spot" data-reveal>
+            <div class="bubble"><img src="assets/img/EchoTheNote.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Echo the note</strong><span>Hear a note and sing it back in any octave</span></div>
+          </li>
+          <li class="exercise spot" data-reveal style="--d: 0.06s">
+            <div class="bubble"><img src="assets/img/SingTheInterval.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Sing the interval</strong><span>Build intervals above and below a starting note</span></div>
+          </li>
+          <li class="exercise spot" data-reveal style="--d: 0.12s">
+            <div class="bubble"><img src="assets/img/ChordTones.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Chord tones</strong><span>Sing the notes of major and minor chords</span></div>
+          </li>
+          <li class="exercise spot" data-reveal>
+            <div class="bubble inset"><img src="assets/img/PitchMemory.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Pitch memory</strong><span>Hold a note in your head and find it again</span></div>
+          </li>
+          <li class="exercise spot" data-reveal style="--d: 0.06s">
+            <div class="bubble"><img src="assets/img/SingTheScale.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Echo the melody</strong><span>Repeat short melodies, scales and arpeggios</span></div>
+          </li>
+          <li class="exercise spot" data-reveal style="--d: 0.12s">
+            <div class="bubble"><img src="assets/img/ChordTones.webp" width="56" height="56" alt="" /></div>
+            <div><strong>Major or minor?</strong><span>Tell chord qualities apart by ear</span></div>
+          </li>
+        </ul>
+      </div>
     </section>
 
     <section aria-labelledby="privacy-title">
-      <div class="privacy">
-        <div>
+      <div class="wrap narrow">
+        <div class="privacy spot" data-reveal>
           <h2 id="privacy-title">Your voice stays on your device</h2>
           <p>Pitch detection runs on your phone in real time. Raw microphone audio is never uploaded, stored on our servers or shared. Read the <a href="privacy-policy.html">privacy policy</a>.</p>
         </div>
@@ -486,36 +913,59 @@
     </section>
 
     <section id="faq" aria-labelledby="faq-title">
-      <h2 id="faq-title">Frequently asked questions</h2>
-      <div class="faq">
-        <details>
-          <summary>Is PitchGym free?</summary>
-          <p>PitchGym is free to download and includes free daily practice. Premium adds personalized feedback, adaptive daily lessons, weak spot training and advanced exercises, with a 7-day free trial.</p>
-        </details>
-        <details>
-          <summary>Does PitchGym record or upload my voice?</summary>
-          <p>No. Your voice is analysed on your device in real time. Raw microphone audio is never uploaded, stored on our servers or shared with anyone.</p>
-        </details>
-        <details>
-          <summary>Do I need to know music theory?</summary>
-          <p>No. PitchGym is made for beginner and intermediate singers. Exercises start simple and adapt to your vocal range and level as you improve.</p>
-        </details>
-        <details>
-          <summary>How do I cancel my subscription?</summary>
-          <p>On iPhone, open Settings, tap your name, then Subscriptions, choose PitchGym and tap Cancel subscription. On Android, open Google Play, tap your profile icon, then Payments &amp; subscriptions, Subscriptions, choose PitchGym and tap Cancel subscription. You keep premium until the end of the paid period.</p>
-        </details>
-        <details>
-          <summary>How do I delete my account?</summary>
-          <p>In the app, go to Profile and choose Delete account. You can also follow <a href="delete-account.html">these steps</a>.</p>
-        </details>
+      <div class="wrap narrow">
+        <h2 id="faq-title" data-reveal>Frequently asked questions</h2>
+        <div class="faq" data-reveal style="--d: 0.08s">
+          <details>
+            <summary>Is PitchGym free?</summary>
+            <p>PitchGym is free to download and includes free daily practice. Premium adds personalized feedback, adaptive daily lessons, weak spot training and advanced exercises, with a 7-day free trial.</p>
+          </details>
+          <details>
+            <summary>Does PitchGym record or upload my voice?</summary>
+            <p>No. Your voice is analysed on your device in real time. Raw microphone audio is never uploaded, stored on our servers or shared with anyone.</p>
+          </details>
+          <details>
+            <summary>Do I need to know music theory?</summary>
+            <p>No. PitchGym is made for beginner and intermediate singers. Exercises start simple and adapt to your vocal range and level as you improve.</p>
+          </details>
+          <details>
+            <summary>How do I cancel my subscription?</summary>
+            <p>On iPhone, open Settings, tap your name, then Subscriptions, choose PitchGym and tap Cancel subscription. On Android, open Google Play, tap your profile icon, then Payments &amp; subscriptions, Subscriptions, choose PitchGym and tap Cancel subscription. You keep premium until the end of the paid period.</p>
+          </details>
+          <details>
+            <summary>How do I delete my account?</summary>
+            <p>In the app, go to Profile and choose Delete account. You can also follow <a href="delete-account.html">these steps</a>.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="download" aria-labelledby="download-title">
+      <div class="wrap narrow">
+        <div class="cta" data-reveal>
+          <img class="app-icon" src="assets/img/app-icon.webp" width="112" height="112" alt="PitchGym app icon: a smiling purple cat with a music note" loading="lazy" />
+          <h2 id="download-title">Start singing in tune today</h2>
+          <p class="section-lede">A few minutes a day is enough. Download PitchGym and hear the difference.</p>
+          <div class="store-badges" id="cta-badges">
+            <a class="store-badge as" href="https://apps.apple.com/app/id6799694369" aria-label="Download PitchGym on the App Store">
+              <img src="assets/img/app-store-badge.svg" width="168" height="56" alt="Download on the App Store" />
+            </a>
+            <a class="store-badge gp" href="https://play.google.com/store/apps/details?id=app.anya.eargym" aria-label="Get PitchGym on Google Play">
+              <img src="assets/img/google-play-badge.svg" width="168" height="56" alt="Get it on Google Play" />
+            </a>
+          </div>
+          <p class="store-note">Free to download · 7-day free trial of premium</p>
+        </div>
       </div>
     </section>
 
     <section id="support" class="contact" aria-labelledby="support-title">
-      <h2 id="support-title">Need help?</h2>
-      <p class="section-lede">Questions, feedback or a bug to report? Write to us and we'll get back to you.</p>
-      <a class="button" href="mailto:legal@anyabedrytska.com?subject=PitchGym%20support">Email support</a>
-      <p class="contact-address">legal@anyabedrytska.com</p>
+      <div class="wrap narrow">
+        <h2 id="support-title" data-reveal>Need help?</h2>
+        <p class="section-lede" data-reveal>Questions, feedback or a bug to report? Write to us and we'll get back to you.</p>
+        <a class="button" href="mailto:legal@anyabedrytska.com?subject=PitchGym%20support">Email support</a>
+        <p class="contact-address">legal@anyabedrytska.com</p>
+      </div>
     </section>
   </main>
 
@@ -533,6 +983,294 @@
       <a href="mailto:legal@anyabedrytska.com">Contact</a>
     </nav>
   </footer>
-  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "0a76eb64701e43c48812a1ee3d256717"}'></script><!-- End Cloudflare Web Analytics -->
+
+  <aside class="dock" id="dock" aria-label="Download PitchGym">
+    <div class="dock-text"><strong>Get PitchGym</strong><span>Free to download</span></div>
+    <div class="store-badges">
+      <a class="store-badge as" href="https://apps.apple.com/app/id6799694369" aria-label="Download PitchGym on the App Store">
+        <img src="assets/img/app-store-badge.svg" width="132" height="44" alt="Download on the App Store" />
+      </a>
+      <a class="store-badge gp" href="https://play.google.com/store/apps/details?id=app.anya.eargym" aria-label="Get PitchGym on Google Play">
+        <img src="assets/img/google-play-badge.svg" width="132" height="44" alt="Get it on Google Play" />
+      </a>
+    </div>
+  </aside>
+
+  <script>
+  (function () {
+    var root = document.documentElement;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+
+    /* "Get the app" goes straight to the right store on phones */
+    var storeUrl = root.classList.contains('is-ios') ? 'https://apps.apple.com/app/id6799694369'
+      : root.classList.contains('is-android') ? 'https://play.google.com/store/apps/details?id=app.anya.eargym' : null;
+    if (storeUrl) document.querySelectorAll('[data-store-link]').forEach(function (a) { a.href = storeUrl; });
+
+    /* Reveal on scroll */
+    var revealEls = document.querySelectorAll('[data-reveal]');
+    if ('IntersectionObserver' in window && !reduce) {
+      var revealIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+      revealEls.forEach(function (el) { revealIO.observe(el); });
+    } else {
+      revealEls.forEach(function (el) { el.classList.add('in'); });
+    }
+
+    /* Showcase: the step nearest the middle of the screen picks the phone screen */
+    var steps = [].slice.call(document.querySelectorAll('.step'));
+    var shots = [].slice.call(document.querySelectorAll('.show-img'));
+    var showPhone = document.getElementById('show-phone');
+    function setStep(i) {
+      steps.forEach(function (s, n) { s.classList.toggle('active', n === i); });
+      shots.forEach(function (s, n) { s.classList.toggle('active', n === i); });
+      showPhone.style.setProperty('--tilt', (i % 2 ? 14 : -14) + 'deg');
+    }
+    if ('IntersectionObserver' in window) {
+      var stepIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) setStep(steps.indexOf(e.target)); });
+      }, { rootMargin: '-50% 0px -50% 0px' });
+      steps.forEach(function (s) { stepIO.observe(s); });
+    }
+
+    /* Download dock: visible whenever no store badges are on screen */
+    var dock = document.getElementById('dock');
+    var badgesOnScreen = { 'hero-badges': true, 'cta-badges': false };
+    if ('IntersectionObserver' in window) {
+      var dockIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { badgesOnScreen[e.target.id] = e.isIntersecting; });
+        dock.classList.toggle('show', !badgesOnScreen['hero-badges'] && !badgesOnScreen['cta-badges']);
+      });
+      dockIO.observe(document.getElementById('hero-badges'));
+      dockIO.observe(document.getElementById('cta-badges'));
+    }
+
+    /* Statement: split into words that light up with scroll */
+    var statement = document.getElementById('statement');
+    var words = [];
+    [].slice.call(statement.childNodes).forEach(function (node) {
+      if (node.nodeType === 3) {
+        var frag = document.createDocumentFragment();
+        node.textContent.split(/(\s+)/).forEach(function (part) {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(' ')); return; }
+          var s = document.createElement('span');
+          s.className = 'sw';
+          s.textContent = part;
+          frag.appendChild(s);
+          words.push(s);
+        });
+        statement.replaceChild(frag, node);
+      } else if (node.nodeType === 1) {
+        node.classList.add('sw');
+        words.push(node);
+      }
+    });
+
+    /* One rAF-throttled scroll handler: progress bar, statement words, hero phone turn */
+    var progress = document.querySelector('.progress');
+    var phones = document.getElementById('phones');
+    var ticking = false;
+    function onScroll() {
+      ticking = false;
+      var sy = window.scrollY, vh = window.innerHeight;
+      var max = document.documentElement.scrollHeight - vh;
+      progress.style.transform = 'scaleX(' + (max > 0 ? clamp(sy / max, 0, 1) : 0) + ')';
+      if (reduce) return;
+      if (sy < vh * 1.3) phones.style.setProperty('--sy', clamp(sy / vh, 0, 1).toFixed(3));
+      var r = statement.getBoundingClientRect();
+      if (r.bottom > -vh && r.top < vh * 2) {
+        var p = clamp((vh * 0.9 - r.top) / (r.height + vh * 0.35), 0, 1);
+        for (var i = 0; i < words.length; i++) {
+          words[i].style.opacity = (0.16 + 0.84 * clamp(p * (words.length + 1) - i, 0, 1)).toFixed(2);
+        }
+      }
+    }
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+    }, { passive: true });
+    window.addEventListener('resize', onScroll);
+    onScroll();
+
+    /* Pointer effects (mouse only): hero phones lean toward the cursor, cards get a spotlight */
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      if (!reduce) {
+        var hero = document.querySelector('.hero');
+        var px = 0, py = 0, pTick = false;
+        hero.addEventListener('pointermove', function (e) {
+          px = e.clientX / window.innerWidth - 0.5;
+          py = e.clientY / window.innerHeight - 0.5;
+          if (pTick) return;
+          pTick = true;
+          requestAnimationFrame(function () {
+            pTick = false;
+            phones.style.setProperty('--ry', (px * 16).toFixed(2) + 'deg');
+            phones.style.setProperty('--rx', (-py * 10).toFixed(2) + 'deg');
+          });
+        });
+      }
+      document.querySelectorAll('.spot').forEach(function (el) {
+        el.addEventListener('pointermove', function (e) {
+          var b = el.getBoundingClientRect();
+          el.style.setProperty('--mx', (e.clientX - b.left) + 'px');
+          el.style.setProperty('--my', (e.clientY - b.top) + 'px');
+        });
+      });
+    }
+
+    /* Hero canvas: a live piano roll. Note bars drift by and a glowing "voice" dot sings them. */
+    var canvas = document.querySelector('.hero-canvas');
+    var ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx) return;
+    var W = 0, H = 0, bars = [], trail = [], sparks = [], stars = [];
+    var y = 0, target = 0, t = 0, headX = 0, trailLen = 0, cur = null;
+    var LANES = 9, SPEED = 46, seeded = false;
+    var laneY = function (i) { return H * 0.16 + H * 0.6 * (i / (LANES - 1)); };
+
+    function addBar() {
+      var prev = bars[bars.length - 1];
+      var moves = [-2, -1, -1, 1, 1, 2, 0];
+      var lane = prev ? clamp(prev.lane + moves[Math.random() * moves.length | 0], 0, LANES - 1) : 4;
+      var x = prev ? prev.x + prev.w + (Math.random() < 0.3 ? 40 + Math.random() * 70 : 6) : 0;
+      bars.push({ x: x, w: 80 + Math.random() * 150, lane: lane });
+    }
+    function fillBars() { while (!bars.length || bars[bars.length - 1].x < W + 120) addBar(); }
+
+    function step(dt) {
+      t += dt;
+      var dx = SPEED * dt, i;
+      for (i = 0; i < bars.length; i++) bars[i].x -= dx;
+      while (bars.length && bars[0].x + bars[0].w < -60) bars.shift();
+      fillBars();
+      cur = null;
+      for (i = 0; i < bars.length; i++) {
+        if (bars[i].x <= headX && bars[i].x + bars[i].w >= headX) { cur = bars[i]; break; }
+      }
+      if (cur) target = laneY(cur.lane);
+      y += (target - y) * Math.min(1, dt * 7);
+      var vy = y + Math.sin(t * 26) * 1.2;
+      for (i = 0; i < trail.length; i++) trail[i].x -= dx;
+      trail.push({ x: headX, y: vy });
+      while (trail.length && trail[0].x < headX - trailLen) trail.shift();
+      if (cur && Math.abs(target - y) < 2 && Math.random() < dt * 12) {
+        sparks.push({ x: headX, y: vy, vx: -30 - Math.random() * 70, vy: (Math.random() - 0.5) * 80, l: 1 });
+      }
+      for (i = sparks.length - 1; i >= 0; i--) {
+        var s = sparks[i];
+        s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt * 1.3;
+        if (s.l <= 0) sparks.splice(i, 1);
+      }
+      for (i = 0; i < stars.length; i++) {
+        stars[i].x -= stars[i].s * 5 * dt;
+        if (stars[i].x < -4) stars[i].x = W + 4;
+      }
+    }
+
+    function bar(x, yy, w, h) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, yy, w, h, 5); else ctx.rect(x, yy, w, h);
+      ctx.fill();
+    }
+
+    function draw() {
+      var i, g;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      for (i = 0; i < LANES; i++) ctx.fillRect(0, laneY(i), W, 1);
+
+      for (i = 0; i < stars.length; i++) {
+        var st = stars[i];
+        var a = 0.12 + 0.4 * (0.5 + 0.5 * Math.sin(t * st.s + st.p));
+        ctx.fillStyle = st.v ? 'rgba(139,124,255,' + a + ')' : 'rgba(255,255,255,' + a * 0.7 + ')';
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 6.283); ctx.fill();
+      }
+
+      for (i = 0; i < bars.length; i++) {
+        var b = bars[i], by = laneY(b.lane) - 8;
+        var past = b.x + b.w < headX;
+        ctx.fillStyle = 'rgba(238,255,136,' + (b === cur ? 0.2 : past ? 0.13 : 0.08) + ')';
+        bar(b.x, by, b.w, 16);
+        if (b === cur) { ctx.fillStyle = 'rgba(238,255,136,0.28)'; bar(b.x, by, headX - b.x, 16); }
+      }
+
+      if (trail.length > 1) {
+        g = ctx.createLinearGradient(headX - trailLen, 0, headX, 0);
+        g.addColorStop(0, 'rgba(238,255,136,0)');
+        g.addColorStop(1, 'rgba(238,255,136,0.9)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(trail[0].x, trail[0].y);
+        for (i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].y);
+        ctx.stroke();
+      }
+
+      for (i = 0; i < sparks.length; i++) {
+        ctx.fillStyle = 'rgba(238,255,136,' + sparks[i].l * 0.8 + ')';
+        ctx.beginPath(); ctx.arc(sparks[i].x, sparks[i].y, 1.6, 0, 6.283); ctx.fill();
+      }
+
+      var hy = trail.length ? trail[trail.length - 1].y : y;
+      g = ctx.createRadialGradient(headX, hy, 0, headX, hy, 26);
+      g.addColorStop(0, 'rgba(238,255,136,0.55)');
+      g.addColorStop(1, 'rgba(238,255,136,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(headX, hy, 26, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#EEFF88';
+      ctx.beginPath(); ctx.arc(headX, hy, 6.5, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(headX, hy, 2.6, 0, 6.283); ctx.fill();
+    }
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var wide = W > 860;
+      headX = W * (wide ? 0.5 : 0.7);
+      trailLen = Math.min(W * 0.45, 520);
+      stars = [];
+      for (var i = 0; i < (wide ? 70 : 34); i++) {
+        stars.push({ x: Math.random() * W, y: Math.random() * H, r: 0.6 + Math.random() * 1.3, p: Math.random() * 6.283, s: 0.3 + Math.random() * 0.9, v: Math.random() < 0.4 });
+      }
+      if (!seeded) {
+        seeded = true;
+        y = target = laneY(4);
+        for (var n = 0; n < 360; n++) step(1 / 30);
+      }
+      draw();
+    }
+
+    var running = false, onScreen = true, last = 0;
+    function frame(now) {
+      if (!running) return;
+      step(Math.min(0.05, (now - last) / 1000));
+      last = now;
+      draw();
+      requestAnimationFrame(frame);
+    }
+    function sync() {
+      var should = onScreen && !document.hidden && !reduce;
+      if (should && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+      else if (!should) running = false;
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (e) { onScreen = e[0].isIntersecting; sync(); }).observe(canvas);
+    }
+    document.addEventListener('visibilitychange', sync);
+    var rTimer;
+    window.addEventListener('resize', function () { clearTimeout(rTimer); rTimer = setTimeout(resize, 150); });
+    resize();
+    sync();
+  })();
+  </script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "0a76eb64701e43c48812a1ee3d256717"}'>
+</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
