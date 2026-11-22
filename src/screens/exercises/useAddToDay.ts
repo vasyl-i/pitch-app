@@ -3,6 +3,7 @@ import {
   DEFAULT_PREFERENCES,
   usePreferencesStore,
   WEEKDAY_LABELS,
+  withEditedDay,
   type WeekdayIndex,
   type WeeklyExerciseEntry,
   type WeeklyPlan,
@@ -19,9 +20,8 @@ export function useAddToDay() {
 
   const addToDay = (day: WeekdayIndex) => {
     if (!entry) return;
-    const plan: WeeklyPlan = { ...prefs.weeklyPlan };
-    plan[day] = [...(plan[day] ?? []), entry];
-    setPreferences({ weeklyPlan: plan });
+    const plan: WeeklyPlan = prefs.weeklyPlan ?? {};
+    setPreferences({ weeklyPlan: withEditedDay(plan, day, [...(plan[day] ?? []), entry]) });
     setEntry(null);
     setToast(t('exercises.addedTo', { day: WEEKDAY_LABELS[day] }));
   };

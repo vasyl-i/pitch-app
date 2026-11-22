@@ -6,7 +6,7 @@
  * The session engine still owns all behaviour; unmounting this screen
  * releases the mic and resets the store (the engine's own cleanup).
  */
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useEarTrainingStore } from '@/features/ear-training';
 import { useLessonSessionStore } from '@/features/learning';
 import { MicGlow } from '@/features/staff-practice';
@@ -26,6 +26,7 @@ export function EarSessionScreen({ navigation, route }: RootScreenProps<'EarSess
   const { session, exit, restart } = useEarSessionRunner(exerciseId, difficultyId, guided, navigation.goBack);
   const phase = useEarTrainingStore((s) => s.phase);
   const notice = useEarTrainingStore((s) => s.notice);
+  const micDenied = useEarTrainingStore((s) => s.noticeMicDenied);
   const stepLabel = guided ? activeStepLabel() : null;
 
   // the engine failed to start (mic denied, audio trouble): friendly recovery
@@ -36,7 +37,9 @@ export function EarSessionScreen({ navigation, route }: RootScreenProps<'EarSess
           <AppText variant="body" color={palette.warning} center>
             {notice}
           </AppText>
-          <Button title={t('common.tryAgain')} onPress={restart} />
+          {/* a denied mic can't be re-asked in-app: Settings is the way out */}
+          {micDenied && <Button title={t('common.openSettings')} onPress={() => void Linking.openSettings()} />}
+          <Button title={t('common.tryAgain')} variant={micDenied ? 'ghost' : undefined} onPress={restart} />
           {guided && <Button title={t('session.ear.skipStep')} variant="ghost" onPress={() => advanceAfterStep(navigation)} />}
           <Button title={t('session.ear.leave')} variant="ghost" onPress={navigation.goBack} />
         </View>

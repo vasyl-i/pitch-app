@@ -113,7 +113,11 @@ export function createSingCapture(): SingCapture {
       }
       const last = released[released.length - 1];
       if (last) {
-        const shown = displayNote.push(last.midi);
+        // the stabilizer sees every released pitch in order — an onset is
+        // released as a run, and judging it by its last frame alone could
+        // start the name on the wrong side of a boundary
+        let shown: number | null = null;
+        for (const { midi } of released) shown = displayNote.push(midi);
         live = { note: shown === null ? null : midiToName(shown, 'ascii'), midi: last.midi };
       } else if (!isVoice || now - lastLoggedAt > LIVE_HOLD_MS) {
         // a frame held for confirmation leaves the readout as it was, briefly

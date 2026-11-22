@@ -1,4 +1,5 @@
 import { auth } from './auth';
+import { breath } from './breath';
 import { common, nav } from './common';
 import { earTraining } from './earTraining';
 import { exercise } from './exercise';
@@ -20,6 +21,7 @@ import { vocalRange } from './vocalRange';
 
 export const en = {
   auth,
+  breath,
   common,
   nav,
   earTraining,

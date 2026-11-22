@@ -16,7 +16,7 @@ export const learning = {
   },
   improvementGoals: {
     singInTune: 'Sing more in tune',
-    hitNotes: 'Hit notes more accurately',
+    hitNotes: 'Improve my musical ear',
     feelConfident: 'Feel more confident singing',
   },
   goals: {

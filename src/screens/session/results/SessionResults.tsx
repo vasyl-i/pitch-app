@@ -8,7 +8,9 @@ import { BlurTargetView, BlurView } from 'expo-blur';
 import { exerciseById, useEarTrainingStore } from '@/features/ear-training';
 import { palette, spacing } from '@/shared/theme';
 import { AppText, Button, ScoreBoard, useBottomInset } from '@/shared/ui';
+import { useEntitlement } from '@/features/subscription';
 import { useTranslation } from '@/shared/i18n';
+import { avgOffLabel } from '@/shared/lib/pitchWords';
 import { RoundBreakdown } from './RoundBreakdown';
 
 interface SessionControls {
@@ -30,6 +32,7 @@ export function SessionResults({ session, actions }: { session: SessionControls;
   const exerciseId = useEarTrainingStore((s) => s.exerciseId);
   const results = useEarTrainingStore((s) => s.results);
   const summary = useEarTrainingStore((s) => s.summary);
+  const precise = useEntitlement('precise-pitch-numbers');
   if (!summary) return null;
 
   return (
@@ -43,7 +46,7 @@ export function SessionResults({ session, actions }: { session: SessionControls;
               </AppText>
               {summary.avgCents !== null && (
                 <AppText variant="caption" color={palette.textSecondaryElevated}>
-                  {t('session.results.avgOff', { cents: summary.avgCents })}
+                  {avgOffLabel(summary.avgCents, precise)}
                 </AppText>
               )}
             </ScoreBoard>

@@ -76,6 +76,8 @@ interface PitchState {
 interface StaffState extends PlaybackState, PitchState {
   status: StaffStatus;
   errorMessage: string | null;
+  /** the error is a denied mic permission: only the system Settings can fix it */
+  errorMicDenied: boolean;
   /** verdict per target note as it's completed */
   noteResults: Record<number, NoteResult>;
   /** the most recently completed note's verdict, for the flash */
@@ -94,7 +96,7 @@ interface StaffState extends PlaybackState, PitchState {
 
   setStatus: (status: StaffStatus) => void;
   setOutputIsolated: (isolated: boolean) => void;
-  setError: (message: string) => void;
+  setError: (message: string, micDenied?: boolean) => void;
   /** playback pipeline only */
   setPlayback: (p: PlaybackState) => void;
   /** microphone pipeline only — trail is optional so it can update at a lower rate */
@@ -126,6 +128,7 @@ const initial = {
   ...blankPitch,
   status: 'idle' as StaffStatus,
   errorMessage: null,
+  errorMicDenied: false,
   noteResults: {} as Record<number, NoteResult>,
   lastVerdict: null,
   accompaniedSummary: null,
@@ -138,7 +141,7 @@ export const useStaffStore = create<StaffState>((set) => ({
   ...initial,
   setStatus: (status) => set({ status }),
   setOutputIsolated: (outputIsolated) => set({ outputIsolated }),
-  setError: (errorMessage) => set({ status: 'error', errorMessage }),
+  setError: (errorMessage, micDenied = false) => set({ status: 'error', errorMessage, errorMicDenied: micDenied }),
   setPlayback: (p) => set(p),
   // the on-screen readout reads the shared values, not these fields — see livePitchDisplay
   setPitch: (p) => {

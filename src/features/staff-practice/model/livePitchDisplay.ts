@@ -9,7 +9,7 @@
  */
 import { makeMutable } from 'react-native-reanimated';
 import { createNoteStabilizer } from '@/shared/lib/noteStabilizer';
-import { colorForCents, midiToFreq } from '@/shared/lib/music';
+import { CLOSE_CENTS, guideColorForCents, midiToFreq } from '@/shared/lib/music';
 import { noteName } from '@/shared/lib/staff';
 import { t } from '@/shared/i18n';
 
@@ -21,12 +21,26 @@ export const shownNote = makeMutable(-1);
 export const shownNoteText = makeMutable('—');
 /** signed deviation from the target, e.g. '+12¢'; '' without a target */
 export const centsText = makeMutable('');
-/** the deviation's colour band */
-export const centsColor = makeMutable(colorForCents(null));
+/** the deviation's colour: green close to the note, blue otherwise (see guideColorForCents) */
+export const centsColor = makeMutable(guideColorForCents(null));
+/** a nudge under the live dot ("Go a bit higher"); '' when close, silent or without a target */
+export const tipText = makeMutable('');
 /** e.g. '220 Hz'; '' while silent */
 export const hzText = makeMutable('');
 
 const stabilizer = createNoteStabilizer();
+
+/** a tip appears this far past the green line and goes once back inside it, so it never flickers on the edge */
+const TIP_HYSTERESIS_CENTS = 8;
+let tip: 'higher' | 'lower' | null = null;
+
+function nextTip(cents: number | null): typeof tip {
+  if (cents === null) return null;
+  const a = Math.abs(cents);
+  if (a <= CLOSE_CENTS) return null;
+  if (a > CLOSE_CENTS + TIP_HYSTERESIS_CENTS || tip !== null) return cents < 0 ? 'higher' : 'lower';
+  return null;
+}
 
 /** write only on change — every write is a hop to the UI thread */
 function put<T>(sv: { value: T }, next: T) {
@@ -39,11 +53,14 @@ export function publishLivePitch(midi: number | null, cents: number | null) {
   put(shownNote, note ?? -1);
   put(shownNoteText, note === null ? '—' : noteName(note));
   put(centsText, cents === null ? '' : `${cents > 0 ? '+' : ''}${Math.round(cents)}¢`);
-  put(centsColor, colorForCents(cents));
+  put(centsColor, guideColorForCents(cents));
+  tip = nextTip(cents);
+  put(tipText, tip === 'higher' ? t('staff.tip.higher') : tip === 'lower' ? t('staff.tip.lower') : '');
   put(hzText, midi === null ? '' : t('pitch.hz', { value: Math.round(midiToFreq(midi)) }));
 }
 
 export function clearLivePitch() {
   stabilizer.reset();
+  tip = null;
   publishLivePitch(null, null);
 }

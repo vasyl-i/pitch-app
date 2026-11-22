@@ -51,6 +51,8 @@ export type PremiumFeature =
   | 'skill-mastery-detail'
   /** more than the free tier's 3 imported instrumental tracks */
   | 'unlimited-instrumental-uploads'
+  /** exact pitch numbers (cents) in results; free sees plain words instead */
+  | 'precise-pitch-numbers'
   // ---- declared now, implemented later -------------------------------
   | 'future-weekly-report'
   | 'future-vocal-health-summary'

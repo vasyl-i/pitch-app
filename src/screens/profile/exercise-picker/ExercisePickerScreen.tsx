@@ -35,12 +35,12 @@ export function ExercisePickerScreen({ navigation, route }: RootScreenProps<'Exe
             <AppText variant="label" style={styles.sectionTitle}>
               {t('profile.picker.earDrills')}
             </AppText>
-            {drills.map(({ drill, color, minutes }) => (
+            {drills.map(({ drill, color, seconds }) => (
               <EarPickerRow
                 key={drill.id}
                 drill={drill}
                 color={color}
-                minutes={minutes}
+                seconds={seconds}
                 added={addedCounts.get(drill.id) ?? 0}
                 disabled={atLimit}
                 onSelect={(difficultyId) => add({ activityId: drill.id, kind: 'ear', difficultyId })}
@@ -54,13 +54,13 @@ export function ExercisePickerScreen({ navigation, route }: RootScreenProps<'Exe
             <AppText variant="label" style={styles.sectionTitle}>
               {meta.label}
             </AppText>
-            {rows.map(({ exercise, color, minutes }) => (
+            {rows.map(({ exercise, color, seconds }) => (
               <PickerRow
                 key={exercise.id}
                 id={exercise.id}
                 color={color}
                 title={exercise.title}
-                minutes={minutes}
+                seconds={seconds}
                 source={exercise.source}
                 added={addedCounts.get(exercise.id) ?? 0}
                 disabled={atLimit}

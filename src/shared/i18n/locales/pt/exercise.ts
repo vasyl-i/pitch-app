@@ -2,6 +2,11 @@ import type { PtLocaleShape } from '../../types';
 import type { exercise as en } from '../en/exercise';
 
 export const exercise: PtLocaleShape<typeof en> = {
+  difficulty: {
+    easy: 'Fácil',
+    medium: 'Médio',
+    hard: 'Difícil',
+  },
   verdict: {
     perfect: 'Perfeito',
     sharp: 'Ligeiramente agudo',

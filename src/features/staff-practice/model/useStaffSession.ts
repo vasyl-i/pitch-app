@@ -10,14 +10,14 @@
 import { useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
 import { AudioManager } from 'react-native-audio-api';
-import { categoryRepeats, type Exercise, type PhraseSummary } from '@/entities/exercise';
+import { categoryRepeats, isSemiOccluded, type Exercise, type PhraseSummary } from '@/entities/exercise';
 import { recordObservedNote } from '@/entities/profile';
-import { acquireMic, micSettled, MicPermissionError, type MicLease } from '@/features/pitch-detection';
+import { acquireMic, clearTake, micSettled, MicPermissionError, startTake, stopTake, type MicLease } from '@/features/pitch-detection';
 import { micActive, micGlowTier } from '@/shared/lib/micRmsBus';
 import { hapticMicReady } from '@/shared/audio';
 import { audioContext, audioNow, createToneGroup, watchOutputRoute } from '@/shared/audio';
 import { createMelodyPlayer } from '../lib/melodyPlayer';
-import { createRunController, type RunStage } from './runController';
+import { createRunController, TRANSITION_MS, type RunStage } from './runController';
 import { useStaffStore } from './staffStore';
 import { t } from '@/shared/i18n';
 
@@ -41,6 +41,31 @@ const CUE_DURATION_SEC = 0.9;
  */
 export function cuesStartingNote(exercise: Exercise): boolean {
   return categoryRepeats(exercise.category) === 'ladder';
+}
+
+/**
+ * The preview's silent lead-in. Its first `LISTEN_CARD_SEC` carry the
+ * "Listen to the example" card over the roll (see `useListenIntro`), the
+ * rest show the roll itself before the first note sounds.
+ */
+export const LISTEN_LEAD_IN_SEC = 2.4;
+/** how long the "listen" card holds: as long as the "your turn" one */
+export const LISTEN_CARD_SEC = TRANSITION_MS / 1000;
+
+/**
+ * Whether the "listen" card is up: from the run's mount, through loading,
+ * and through the first part of the preview's lead-in. A selector, so the screen re-renders
+ * when it flips, not with every playhead tick.
+ */
+export function useListenIntro(rate: number, enabled: boolean): boolean {
+  return useStaffStore(
+    (s) =>
+      enabled &&
+      // 'idle' too: the store passes through it as the run mounts and again as
+      // `startRun` resets before the preview begins. Dropping the card there
+      // made it unmount and fade back in twice — a double blink
+      (s.status === 'idle' || s.status === 'loading' || (s.status === 'listen' && s.position < (LISTEN_CARD_SEC - LISTEN_LEAD_IN_SEC) * rate)),
+  );
 }
 
 export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = false }: { singAlongOnly?: boolean } = {}): StaffSessionControls {
@@ -88,7 +113,7 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
     //                   `gatesMicrophone` for what that costs on a speaker.
     //   solo          — schedules nothing, ever. The unaided pass has no
     //                   oscillator to leak from at all.
-    const demo = createMelodyPlayer(exercise.notes, () => controller.referenceFinished(), { rate });
+    const demo = createMelodyPlayer(exercise.notes, () => controller.referenceFinished(), { rate, leadIn: LISTEN_LEAD_IN_SEC });
     const accompaniment = createMelodyPlayer(exercise.notes, () => controller.accompanimentFinished(), {
       rate,
       volume: 0.85,
@@ -125,7 +150,11 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
     /** Acquire the mic for recording stages. */
     const acquireLease = async () => {
       if (lease || disposed) return;
-      lease = await acquireMic({ onFrame: controller.onFrame, voiceGate: controller.voiceGate });
+      lease = await acquireMic({
+        onFrame: controller.onFrame,
+        voiceGate: controller.voiceGate,
+        occludedVoicing: isSemiOccluded(exercise),
+      });
       if (disposed) {
         void lease.release();
         lease = null;
@@ -152,6 +181,8 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
         if (ctx.state === 'suspended') await ctx.resume();
       } else if (nextStage === 'accompanied' || nextStage === 'solo') {
         if (!lease) await acquireLease();
+        // a graded pass is beginning: keep it, so it can be heard back afterwards
+        startTake();
       }
     };
 
@@ -173,7 +204,10 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
         clearStageFeedback: () => useStaffStore.getState().clearStageFeedback(),
         setStatus: (status) => {
           useStaffStore.getState().setStatus(status);
-          if (status === 'no-input' || status === 'error') void releaseLease();
+          if (status === 'no-input' || status === 'error') {
+            clearTake();
+            void releaseLease();
+          }
         },
         setPlayback: (patch) => useStaffStore.getState().setPlayback(patch),
         setPitch: (patch) => useStaffStore.getState().setPitch(patch),
@@ -181,6 +215,7 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
         setAccompaniedSummary: (summary) => useStaffStore.getState().setAccompaniedSummary(summary),
         setSummary: (summary, comparison) => {
           useStaffStore.getState().setSummary(summary, comparison);
+          stopTake();
           // the run is over: free the mic now rather than when the screen
           // unmounts, which a "Continue" replace only does after the next
           // exercise has already started sounding its prompt
@@ -189,9 +224,22 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
       },
       onWellSungNote: recordObservedNote,
       onBeforeStage,
+      onStageFailed: (err) => failStart(err),
       cueSolo,
       singAlongOnly,
     });
+
+    /** the run couldn't start or reach a stage: say why, never with a raw native message */
+    function failStart(err: unknown) {
+      if (disposed) return;
+      void releaseLease();
+      if (err instanceof MicPermissionError) {
+        useStaffStore.getState().setError(t('vocalRange.mic.required'), true);
+      } else {
+        console.warn('[staff] run failed to start', err);
+        useStaffStore.getState().setError(t('staff.couldNotStart'));
+      }
+    }
 
     const begin = async () => {
       try {
@@ -208,12 +256,7 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
         if (disposed) return;
         controller.startRun();
       } catch (err: unknown) {
-        if (disposed) return;
-        if (err instanceof MicPermissionError) {
-          useStaffStore.getState().setError(t('vocalRange.mic.required'));
-        } else {
-          useStaffStore.getState().setError(err instanceof Error ? err.message : t('staff.couldNotStart'));
-        }
+        failStart(err);
       }
     };
 
@@ -238,6 +281,8 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
     return () => {
       task.cancel();
       disposed = true;
+      // the take belongs to the run that is ending
+      clearTake();
       unwatchRoute();
       controller.dispose();
       cue.cancel();

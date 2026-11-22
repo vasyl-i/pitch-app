@@ -7,6 +7,84 @@ Store locales: `en-US` (App Store `en-US`), `uk`, `pt-PT`.
 
 Song titles stay in English in every locale (same rule as in the app).
 
+## 1.4.0
+
+### en-US
+
+What's new in 1.4.0
+
+• Daily lessons now follow a real voice lesson: warm-up, technique, a song and a cool-down.
+• 70+ new exercises, including lip trills, humming and long notes, each with a tip on how to sing it.
+• Listen back to your take after an exercise.
+• See your range grow on the Progress tab.
+• Slower songs with adjustable tempo, and a syllable on every note.
+• Bluetooth headphone delay setting.
+• Share your results with friends.
+
+### uk
+
+Що нового у 1.4.0
+
+• Щоденні уроки тепер як справжнє заняття з вокалу: розспівка, техніка, пісня і спокійне завершення.
+• Понад 70 нових вправ: трель губами, мугикання, довгі ноти. До кожної є підказка, як співати.
+• Прослухайте свій запис після вправи.
+• Стежте, як росте ваш діапазон, на вкладці «Прогрес».
+• Повільніші пісні з вибором темпу і склад над кожною нотою.
+• Налаштування затримки Bluetooth-навушників.
+• Діліться результатами з друзями.
+
+### pt-PT
+
+Novidades na 1.4.0
+
+• As lições diárias seguem agora uma aula de canto real: aquecimento, técnica, canção e relaxamento.
+• Mais de 70 novos exercícios, como vibração de lábios e notas longas, cada um com uma dica.
+• Ouça a sua gravação depois de um exercício.
+• Veja a sua extensão vocal crescer no separador Progresso.
+• Canções mais lentas com andamento ajustável e uma sílaba em cada nota.
+• Ajuste do atraso dos auscultadores Bluetooth.
+• Partilhe os seus resultados com amigos.
+
+### Google Play — paste all languages at once
+
+In Play Console → release → Release notes, paste this block (it fills all three languages):
+
+```
+<en-US>
+What's new in 1.4.0
+
+• Daily lessons now follow a real voice lesson: warm-up, technique, a song and a cool-down.
+• 70+ new exercises, including lip trills, humming and long notes, each with a tip on how to sing it.
+• Listen back to your take after an exercise.
+• See your range grow on the Progress tab.
+• Slower songs with adjustable tempo, and a syllable on every note.
+• Bluetooth headphone delay setting.
+• Share your results with friends.
+</en-US>
+<uk>
+Що нового у 1.4.0
+
+• Щоденні уроки тепер як справжнє заняття з вокалу: розспівка, техніка, пісня і спокійне завершення.
+• Понад 70 нових вправ: трель губами, мугикання, довгі ноти. До кожної є підказка, як співати.
+• Прослухайте свій запис після вправи.
+• Стежте, як росте ваш діапазон, на вкладці «Прогрес».
+• Повільніші пісні з вибором темпу і склад над кожною нотою.
+• Налаштування затримки Bluetooth-навушників.
+• Діліться результатами з друзями.
+</uk>
+<pt-PT>
+Novidades na 1.4.0
+
+• As lições diárias seguem agora uma aula de canto real: aquecimento, técnica, canção e relaxamento.
+• Mais de 70 novos exercícios, como vibração de lábios e notas longas, cada um com uma dica.
+• Ouça a sua gravação depois de um exercício.
+• Veja a sua extensão vocal crescer no separador Progresso.
+• Canções mais lentas com andamento ajustável e uma sílaba em cada nota.
+• Ajuste do atraso dos auscultadores Bluetooth.
+• Partilhe os seus resultados com amigos.
+</pt-PT>
+```
+
 ## 1.3.9
 
 ### en-US

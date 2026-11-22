@@ -4,7 +4,7 @@
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Metronome from '../../../../assets/svg/Metronome';
 import { useTheme } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 
@@ -25,7 +25,7 @@ export function MetronomeButton({ on, onToggle }: { on: boolean; onToggle: () =>
     >
       <BlurView intensity={blur.card} tint="dark" style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]} />
       {on && <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.accentTint }]} />}
-      <MaterialCommunityIcons name="metronome" size={22} color={on ? palette.accent : palette.textSecondary} />
+      <Metronome width={20} height={19} color={on ? palette.accent : palette.textSecondary} />
     </Pressable>
   );
 }

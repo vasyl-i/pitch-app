@@ -39,4 +39,6 @@ export { HistoryLineChart } from './ui/history/HistoryLineChart';
 export type { DayValue } from './ui/history/HistoryLineChart';
 export { HistoryBarChart } from './ui/history/HistoryBarChart';
 export { PracticeCalendar } from './ui/PracticeCalendar';
+export { cleanRange, rangeGrowth, MIN_CLEAN_HITS, RANGE_GROWTH_DAYS } from './lib/range';
+export type { CleanRange, RangeGrowth } from './lib/range';
 

@@ -11,6 +11,8 @@
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 import { NativePitchProcessor, type NativeVoiceGate } from '../../../../modules/pitch-native/src';
 import { DIAGNOSTICS_AVAILABLE, recordFrame } from './diagnostics';
+import { captureTakeChunk } from './takeRecorder';
+import { hissFeatures, type HissFeatures } from './hiss';
 
 export interface PitchFrame {
   frequency: number | null;
@@ -23,6 +25,8 @@ export interface PitchFrame {
   when: number;
   /** the voice gate's verdict, when the consumer handed the engine its gate */
   voiced?: boolean;
+  /** how much this chunk sounds like a "sss", when the consumer asked for it (`hissFeatures`) */
+  hiss?: HissFeatures;
 }
 
 export type PitchEngineStatus = 'idle' | 'running' | 'interrupted';
@@ -75,6 +79,21 @@ export interface PitchEngineOptions {
    */
   voiceGate?: { gate: NativeVoiceGate; confirming(): boolean };
   /**
+   * The singer is on a semi-occluded sound — lip trill, hum, straw (the
+   * `sovt` exercises). A window plain YIN finds no period in is always
+   * levelled and retried; this lets that retry accept a shallower dip, which
+   * a breathy lip trill needs. Off for ordinary singing until it has been
+   * checked against real room noise and speaker bleed. See yin.ts
+   * FALLBACK_THRESHOLD_OCCLUDED.
+   */
+  occludedVoicing?: boolean;
+  /**
+   * Also measure each raw chunk for hiss (the breath exercise's "sss"). It
+   * runs on the capture-rate audio before decimation, which is where a hiss's
+   * energy is, and costs two O(n) passes per callback.
+   */
+  hissFeatures?: boolean;
+  /**
    * Whether this frame will reach the consumer at all. A frame that won't is
    * still analysed (the detector's window must stay continuous) but is neither
    * gated nor delivered, so the gate never learns from audio the consumer
@@ -107,7 +126,10 @@ export function createPitchEngine(
     AudioManager.setAudioSessionOptions({
       iosCategory: 'playAndRecord',
       iosMode: options.iosMode ?? 'measurement',
-      iosOptions: ['defaultToSpeaker'],
+      // A2DP keeps Bluetooth headphones as the output while the phone's own
+      // mic records. HFP is deliberately left out: it would switch to the
+      // headset mic and drop both directions to telephone quality.
+      iosOptions: ['defaultToSpeaker', 'allowBluetoothA2DP'],
       iosAllowHaptics: true,
     });
     await AudioManager.setAudioSessionActivity(true);
@@ -138,6 +160,7 @@ export function createPitchEngine(
     recorder = new AudioRecorder();
     recorder.onError((event) => options.onError?.(event.message));
     processor = new NativePitchProcessor();
+    if (options.occludedVoicing) processor.setOccluded(true);
 
     recorder.onAudioReady({ sampleRate: SAMPLE_RATE, bufferLength: HOP, channelCount: 1 }, (event) => {
       // `DIAGNOSTICS_AVAILABLE` folds to false in release, so the minifier
@@ -148,6 +171,10 @@ export function createPitchEngine(
       const sr = event.buffer.sampleRate || SAMPLE_RATE;
 
       const admitted = options.admitFrame?.() ?? true;
+      // the listen-back take: only audio the consumer is graded on, never
+      // frames that may hold the app's own playback. A no-op unless a take
+      // is being recorded; copied here, before the buffer is reused.
+      if (admitted) captureTakeChunk(chunk, sr);
       const gate = admitted ? options.voiceGate : undefined;
       // handed to C in place — detection and the voice gate in one native
       // call, no copy, no conversion (~85 times a second)
@@ -175,7 +202,15 @@ export function createPitchEngine(
       }
 
       if (!admitted) return;
-      onFrame({ frequency, rms, clarity, clipped, when: event.when, voiced });
+      onFrame({
+        frequency,
+        rms,
+        clarity,
+        clipped,
+        when: event.when,
+        voiced,
+        ...(options.hissFeatures && { hiss: hissFeatures(chunk) }),
+      });
     });
 
     await recorder.start();

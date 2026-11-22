@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type PressableProps, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { palette, radii, spacing } from '@/shared/theme';
@@ -8,6 +9,8 @@ type Variant = 'primary' | 'accent' | 'ghost' | 'transparent';
 interface ButtonProps extends Omit<PressableProps, 'children'> {
   title: string;
   variant?: Variant;
+  /** a small glyph after the title, e.g. a play triangle */
+  trailingIcon?: ReactNode;
 }
 
 /**
@@ -15,7 +18,7 @@ interface ButtonProps extends Omit<PressableProps, 'children'> {
  * sign-in flow, translucent glass ghost for secondary actions, bare text for
  * tertiary ones.
  */
-export function Button({ title, variant = 'primary', disabled, style, ...rest }: ButtonProps) {
+export function Button({ title, variant = 'primary', trailingIcon, disabled, style, ...rest }: ButtonProps) {
   const textColor = variant === 'primary' || variant === 'accent' ? palette.buttonPrimaryText : palette.textPrimary;
 
   return (
@@ -36,9 +39,12 @@ export function Button({ title, variant = 'primary', disabled, style, ...rest }:
           <View style={styles.ghostSurface} />
         </>
       )}
-      <AppText variant="label" color={textColor} gradient={false}>
-        {title}
-      </AppText>
+      <View style={styles.content}>
+        <AppText variant="label" color={textColor} gradient={false}>
+          {title}
+        </AppText>
+        {trailingIcon}
+      </View>
     </Pressable>
   );
 }
@@ -55,6 +61,7 @@ const styles = StyleSheet.create({
   accent: { backgroundColor: palette.buttonPrimaryBg },
   ghost: { overflow: 'hidden' },
   transparent: {},
+  content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.3 },
   ghostBlur: { ...StyleSheet.absoluteFill, backgroundColor: palette.ghost },

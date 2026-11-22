@@ -3,11 +3,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, Screen } from '@/shared/ui';
 import { blackAlpha, glow, palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
+import { track } from '@/shared/lib/analytics';
 import type { OnboardingScreenProps } from '@/app/navigation/types';
 
 const WELCOME_IMAGE = require('../../../assets/onboarding/welcome.png');
 
-/** Splash screen: cat illustration, tagline, and a single CTA. */
+/**
+ * Splash screen: cat illustration, tagline, and a single CTA. It leads straight
+ * to the voice check — singing comes before any questions, so the first thing
+ * a new user does is hear the app respond to their voice.
+ */
 export function WelcomeScreen({ navigation }: OnboardingScreenProps<'Welcome'>) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -31,7 +36,10 @@ export function WelcomeScreen({ navigation }: OnboardingScreenProps<'Welcome'>) 
             </AppText>
           </View>
           <View style={[styles.band, { paddingBottom: insets.bottom + spacing.lg }]}>
-            <Button title={t('onboarding.welcome.cta')} onPress={() => navigation.navigate('Goals')} style={styles.cta} />
+            <Button title={t('onboarding.welcome.cta')} onPress={() => {
+                track('onboarding_step', { step: 'welcome' });
+                navigation.navigate('RangeStart');
+              }} style={styles.cta} />
           </View>
         </View>
       </View>

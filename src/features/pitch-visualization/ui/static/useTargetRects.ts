@@ -1,32 +1,52 @@
 import { useMemo } from 'react';
 import { midiToName } from '@/shared/lib/music';
+import { currentLanguage, formatLyric } from '@/shared/i18n';
 import type { PianoRollLayout } from './usePianoRollLayout';
 
-type Target = { start: number; duration: number; midi: number };
+type Target = { start: number; duration: number; midi: number; lyric?: string };
+
+/** a note's pill height, as a share of its row */
+const PILL_HEIGHT = 0.8;
+/** px between consecutive notes */
+export const NOTE_GAP = 3;
 
 /**
- * Each target note's block, the one under `currentTime` marked active;
- * rebuilt only when that changes. With `visible` (a scrolling roll), only the
+ * Each target note's pill, the one under `currentTime` marked active and the
+ * ones sung well marked `sung`; rebuilt only when those change. With `visible` (a scrolling roll), only the
  * notes overlapping that stretch of phrase time are built — a whole song has
  * hundreds, and every block is a few Skia nodes.
  */
-export function useTargetRects(targets: Target[], layout: PianoRollLayout, currentTime: number, visible?: { from: number; to: number }) {
+export function useTargetRects(
+  targets: Target[],
+  layout: PianoRollLayout,
+  currentTime: number,
+  visible?: { from: number; to: number },
+  /** indices of the notes already sung well, drawn filled */
+  sungNotes?: ReadonlySet<number>,
+) {
+  const language = currentLanguage();
   const activeIdx = targets.findIndex((n) => currentTime >= n.start && currentTime < n.start + n.duration);
   return useMemo(() => {
     if (!targets.length || !layout.W) return [];
     return targets.flatMap((note, i) => {
       if (visible && (note.start + note.duration < visible.from || note.start > visible.to)) return [];
       const x = layout.xOfTime(note.start);
+      // a pill a little shorter than its row, centred on the note's line
+      const height = layout.semiH * PILL_HEIGHT;
       return [{
         x,
-        width: layout.xOfTime(note.start + note.duration) - x,
-        y: layout.yOfMidi(note.midi) - layout.semiH / 2,
-        height: layout.semiH,
+        // a hairline apart from the next note, so back-to-back pills read as two
+        width: Math.max(2, layout.xOfTime(note.start + note.duration) - x - NOTE_GAP),
+        y: layout.yOfMidi(note.midi) - height / 2,
+        height,
         label: midiToName(note.midi, 'ascii'),
+        // the sound to sing the note on ("la", "brr", a lyric), in the app language
+        syllable: note.lyric ? formatLyric(note.lyric) : null,
         active: i === activeIdx,
+        sung: sungNotes?.has(i) ?? false,
       }];
     });
-  }, [targets, layout.key, activeIdx, visible?.from, visible?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [targets, layout.key, activeIdx, visible?.from, visible?.to, language, sungNotes]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export type TargetRect = ReturnType<typeof useTargetRects>[number];

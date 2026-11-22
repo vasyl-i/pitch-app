@@ -13,10 +13,10 @@
  * (Relative imports rather than the `@/` alias so the whole lib layer runs
  * under plain `node --test`.)
  */
-import { categoryTier, type ExerciseCategory } from '../../../entities/exercise/categories';
+import { categoryMeta, categoryTier, type ExerciseCategory } from '../../../entities/exercise/categories';
 import { exercises as melodyLibrary, isSong, offeredIn } from '../../../entities/exercise/library';
 import { localizeContent } from '../../../shared/i18n';
-import type { Activity, SkillId } from '../model/types';
+import type { Activity, LessonRole, SkillId } from '../model/types';
 
 /**
  * Ear drills: `secondsPerRep` is one round — prompt, count-in, the open mic
@@ -135,6 +135,26 @@ const EAR_DRILLS: Omit<Activity, 'minutes'>[] = [
  * and the skill tree all read the catalog.
  */
 const CATEGORY_PROFILE: Record<ExerciseCategory, { skills: SkillId[]; minChallenge: number }> = {
+  sovt: {
+    skills: ['voice-control', 'pitch-stability'],
+    minChallenge: 0,
+  },
+  sustain: {
+    skills: ['pitch-stability', 'voice-control', 'pitch-accuracy'],
+    minChallenge: 0,
+  },
+  cooldown: {
+    skills: ['voice-control', 'pitch-stability'],
+    minChallenge: 0,
+  },
+  scales: {
+    skills: ['sight-singing', 'pitch-accuracy', 'interval-singing'],
+    minChallenge: 0.55,
+  },
+  intervals: {
+    skills: ['interval-singing', 'pitch-accuracy', 'interval-recognition'],
+    minChallenge: 0.5,
+  },
   warmup: {
     skills: ['voice-control', 'pitch-stability', 'pitch-accuracy', 'sight-singing'],
     minChallenge: 0,
@@ -171,20 +191,33 @@ const CATEGORY_PROFILE: Record<ExerciseCategory, { skills: SkillId[]; minChallen
 
 const DIFFICULTY_CHALLENGE: Record<string, number> = { easy: 0.2, medium: 0.4, hard: 0.6 };
 
-/** the melody player's count-in before the first note, in seconds */
-const MELODY_LEAD_IN_SEC = 1.2;
-/** stage gaps, the "now on your own" card and a glance at the summary */
-const MELODY_RUN_OVERHEAD_SEC = 9;
-/** an ear session's intro and closing summary, on top of its rounds */
-const EAR_SESSION_OVERHEAD_SEC = 10;
+/**
+ * One melody run, as the session actually plays it (see `runController`):
+ * the phrase sounds three times — listen, sing along, on your own — each
+ * with the player's 1.2 s count-in and 0.3 s tail.
+ */
+const MELODY_PASSES = 3;
+const MELODY_PASS_PADDING_SEC = 1.2 + 0.3;
+/** the gap after the demo, the "now on your own" card, and a glance at the round's result */
+const MELODY_RUN_OVERHEAD_SEC = 0.6 + 1.6 + 5;
+/**
+ * Once per exercise, whatever its repetitions: opening it, the mic settling,
+ * reading the final result and moving on. An average, not a measurement —
+ * a singer who lingers or changes the tempo takes longer.
+ */
+const SESSION_OVERHEAD_SEC = { ear: 15, melody: 15 } as const;
+
+/** seconds one run of a melody takes at its authored tempo */
+export function melodyRunSeconds(phraseSec: number): number {
+  return Math.round(MELODY_PASSES * (MELODY_PASS_PADDING_SEC + phraseSec) + MELODY_RUN_OVERHEAD_SEC);
+}
 
 /**
  * Real seconds a session takes at `reps` repetitions — ear rounds, or full
- * melody runs (each one already includes its own overhead).
+ * melody runs — plus the once-per-exercise overhead.
  */
 export function sessionSeconds(activity: Omit<Activity, 'minutes'>, reps = activity.rounds): number {
-  const overhead = activity.kind === 'ear' ? EAR_SESSION_OVERHEAD_SEC : 0;
-  return overhead + reps * activity.secondsPerRep;
+  return SESSION_OVERHEAD_SEC[activity.kind] + reps * activity.secondsPerRep;
 }
 
 /** whole minutes for display, never below one */
@@ -198,8 +231,19 @@ const withMinutes = (a: Omit<Activity, 'minutes'>): Activity => ({ ...a, minutes
 // ear drills share their content ids with the ear-training definitions
 const EAR_ACTIVITIES: Activity[] = localizeContent('earExercise', EAR_DRILLS.map(withMinutes), (a) => a.id, ['title']);
 
+/** where the exercise belongs in a lesson: its category's fixed role, or `song` for a tune */
+function lessonRole(e: { category: ExerciseCategory }): LessonRole | undefined {
+  return categoryMeta(e.category).lessonRole ?? (isSong(e) ? 'song' : undefined);
+}
+
+/** core work: anything that is not a dedicated warm-up or cool-down */
+export function isCoreWork(a: Pick<Activity, 'role'>): boolean {
+  return a.role !== 'warmup' && a.role !== 'cooldown';
+}
+
 export const MELODY_ACTIVITIES: Activity[] = melodyLibrary.map((e) => {
   const profile = CATEGORY_PROFILE[e.category];
+  const role = lessonRole(e);
   const phraseSec = e.notes.reduce((end, n) => Math.max(end, n.start + n.duration), 0);
   return withMinutes({
     kind: 'melody',
@@ -210,11 +254,11 @@ export const MELODY_ACTIVITIES: Activity[] = melodyLibrary.map((e) => {
     tier: categoryTier(e.category),
     skills: profile.skills,
     difficulties: null,
-    // a run sounds the phrase twice: the listen stage, then the solo pass
-    secondsPerRep: Math.round(2 * (MELODY_LEAD_IN_SEC + phraseSec) + MELODY_RUN_OVERHEAD_SEC),
+    secondsPerRep: melodyRunSeconds(phraseSec),
     challenge: Math.max(profile.minChallenge, DIFFICULTY_CHALLENGE[e.difficulty] ?? 0.4),
     rounds: 1,
     ...(e.languages && { languages: e.languages }),
+    ...(role && { role }),
   });
 });
 // song titles stay as written (see `isSong`)
@@ -240,6 +284,19 @@ export function catalogForTier(tier: 'free' | 'premium'): Activity[] {
 
 /** All known activities — ear + melody — for lookups. */
 const ALL_ACTIVITIES: Activity[] = [...EAR_ACTIVITIES, ...MELODY_ACTIVITIES];
+
+/**
+ * The name of a recorded exercise in the current language. Session records
+ * keep the title as it was when they were saved (in whatever language that
+ * was), so anything listing past sessions should look the name up again by
+ * id. Ear drills are recorded as `ear:<id>` and named without the difficulty
+ * (which was saved only inside the old-language title). The saved title is
+ * the fallback for ids no longer in the catalog.
+ */
+export function recordedExerciseTitle(exerciseId: string, savedTitle: string): string {
+  const activity = exerciseId.startsWith('ear:') ? activityById('ear', exerciseId.slice(4)) : activityById('melody', exerciseId);
+  return activity?.title ?? savedTitle;
+}
 
 export function activityById(kind: Activity['kind'], id: string): Activity | undefined {
   return ALL_ACTIVITIES.find((a) => a.kind === kind && a.id === id);

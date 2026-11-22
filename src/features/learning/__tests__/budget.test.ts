@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitLessonToBudget, MAX_LADDER_ROUNDS, MAX_ROUNDS, maxReps } from '../lib/budget';
+import { fitLessonToBudget, MAX_LADDER_ROUNDS, MAX_ROUNDS, maxReps, minReps } from '../lib/budget';
 import { CATALOG, sessionSeconds } from '../lib/catalog';
 import type { DailyLesson } from '../model/types';
 
@@ -30,15 +30,14 @@ test('a song runs once; a scale or arpeggio climbs keys, as far as the range all
   assert.deepEqual(fit.steps.map((s) => s.rounds), [1, 2]);
 });
 
-test('a 4-minute day of three exercises reaches its budget', () => {
+test('a 4-minute day of three exercises lands within half a repetition of its budget', () => {
   const fit = fitLessonToBudget(lesson(['note-echo', 'c-major-scale', 'major-arpeggio']), 4);
-  assert.ok(fittedSeconds(fit) >= 4 * 60, `${fittedSeconds(fit)}s`);
-  // and overshoots by at most one repetition
   const longestRep = Math.max(...fit.steps.map((s) => s.activity.secondsPerRep));
-  assert.ok(fittedSeconds(fit) < 4 * 60 + longestRep);
+  assert.ok(Math.abs(fittedSeconds(fit) - 4 * 60) <= longestRep / 2, `${fittedSeconds(fit)}s`);
+  assert.equal(fit.estSeconds, fittedSeconds(fit));
 });
 
-test('repetitions stay between the default and the cap', () => {
+test('a long day stretches repetitions between the default and the cap', () => {
   const fit = fitLessonToBudget(lesson(['note-echo', 'twinkle']), 30);
   for (const s of fit.steps) {
     assert.ok(s.rounds! >= s.activity.rounds);
@@ -48,9 +47,15 @@ test('repetitions stay between the default and the cap', () => {
   assert.ok(fit.steps.every((s) => s.rounds === maxReps(s.activity)));
 });
 
-test('a day already over budget is left at default repetitions', () => {
-  const fit = fitLessonToBudget(lesson(['note-echo', 'twinkle']), 0);
-  for (const s of fit.steps) assert.equal(s.rounds, s.activity.rounds);
+test('a day over budget trims repetitions, never below the floor', () => {
+  const ids = ['note-echo', 'melody-echo', 'c-major-scale', 'major-arpeggio', 'twinkle'];
+  const atDefaults = lesson(ids).steps.reduce((sum, s) => sum + sessionSeconds(s.activity), 0);
+  const fit = fitLessonToBudget(lesson(ids), 3);
+  assert.ok(fittedSeconds(fit) < atDefaults, `${fittedSeconds(fit)}s vs ${atDefaults}s`);
+  // with no time at all, everything sits at its floor rather than vanishing
+  const none = fitLessonToBudget(lesson(ids), 0);
+  for (const s of none.steps) assert.equal(s.rounds, minReps(s.activity), s.activity.id);
+  assert.ok(none.steps.every((s) => s.rounds! >= 1));
 });
 
 test('time spreads across exercises rather than piling onto one', () => {

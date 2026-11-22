@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from '@/shared/i18n';
 import { palette, spacing } from '@/shared/theme';
-import { AppText, Button, COMPACT_SCREEN } from '@/shared/ui';
+import { AppText, Button, COMPACT_SCREEN, ProgressBar } from '@/shared/ui';
 import { VoiceWaveform } from '@/shared/ui/VoiceWaveform';
 import { useRoundView } from './useRoundView';
 import { BigCount, MascotPreloader, OutcomeDots, RoundResult, SingBackDisplay } from './RoundVisuals';
@@ -37,6 +37,14 @@ export function ActiveRound({ session }: { session: SessionControls }) {
         <AppText variant="caption" color={palette.white}>
           {t('session.round.counter', { round: view.round, total: view.totalRounds })}
         </AppText>
+        {/* rounds done, the one on screen counting once its result is in */}
+        <View style={styles.progress}>
+          <ProgressBar
+            progress={view.totalRounds > 0 ? (view.round - 1 + (view.isResult ? 1 : 0)) / view.totalRounds : 0}
+            height={4}
+            color={palette.progressFill}
+          />
+        </View>
       </View>
       <View style={styles.body}>
       {/* Always in the layout, only hidden during the result, so it never moves: the
@@ -105,6 +113,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   header: { alignItems: 'center', paddingTop: spacing.xs, marginBottom: spacing.sm },
   compactHeader: { marginBottom: 0 },
+  progress: { alignSelf: 'stretch', marginTop: spacing.sm },
   titleBlock: { alignItems: 'center', marginTop: 60 },
   compactTitleBlock: { alignItems: 'center', marginTop: spacing.md },
   titleHidden: { opacity: 0 },

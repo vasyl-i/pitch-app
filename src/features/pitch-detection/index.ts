@@ -11,6 +11,15 @@
  */
 export { acquireMic, micSettled, releaseMic, MicPermissionError } from './lib/micBroker';
 export type { MicLease, PitchFrame, PitchEngineOptions } from './lib/micBroker';
+export { hissFeatures, NO_HISS } from './lib/hiss';
+export type { HissFeatures } from './lib/hiss';
+
+/**
+ * The singer's last take, kept in memory only so it can be heard back. It is
+ * never written to disk and never leaves the device.
+ */
+export { startTake, stopTake, clearTake, lastTake, renderTake } from './lib/takeRecorder';
+export type { Take } from './lib/takeRecorder';
 
 /**
  * Frame-conditioning primitives.

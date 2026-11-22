@@ -149,10 +149,28 @@ export function colorForCents(cents: number | null): string {
   if (cents === null) return 'rgba(255,255,255,0.4)';
   const a = Math.abs(cents);
   // in tune: palette.accent, written out — the theme pulls in React Native, and this file runs in node tests
-  if (a <= PERFECT_CENTS) return '#EEFF88';
+  if (a <= PERFECT_CENTS) return '#F3FFA7';
   if (a <= SLIGHT_CENTS) return '#e8c97a'; // slightly sharp/flat
   if (a <= NOTICEABLE_CENTS) return '#f0954a'; // noticeable deviation
   return '#ff6d5c'; // out of tune
+}
+
+/**
+ * The piano roll's "close enough": a pitch this near its note shows lime,
+ * anything else blue. Looser than PERFECT_CENTS on purpose — it is live
+ * guidance for a beginner, not a grade, and a strict line makes the colour
+ * flicker on every natural waver.
+ */
+export const CLOSE_CENTS = 30;
+
+/**
+ * Two-tone colour for the practice canvas: the lime accent near the note, blue
+ * otherwise — a light periwinkle (and while there is no note to compare with). Never red — a
+ * singer finding the note is guided, not scolded. Hex values mirror
+ * `palette.pitchClose` / `palette.pitchFar` (this file runs in node tests).
+ */
+export function guideColorForCents(cents: number | null): string {
+  return cents !== null && Math.abs(cents) <= CLOSE_CENTS ? '#F3FFA7' : '#C4CBFF';
 }
 
 /** Median of a numeric list (lower median for even lengths). Does not mutate. */

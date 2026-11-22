@@ -111,5 +111,6 @@ export function ScrollingPitchCanvas({ trail, liveMidi, currentTime, running = t
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, minHeight: 200 },
+  // the host sizes it (range detection flexes it to fit short phones)
+  container: { flex: 1 },
 });

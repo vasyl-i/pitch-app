@@ -9,7 +9,7 @@ import { supabase } from '@/shared/lib/supabase';
 import { mmkv } from '@/shared/lib/storage';
 import { useProfileStore } from '@/entities/profile';
 import { useProgressStore } from '@/features/progress';
-import { useLearningStore, usePreferencesStore, useLessonSessionStore } from '@/features/learning';
+import { useLearningStore, useLevelStore, usePreferencesStore, useLessonSessionStore } from '@/features/learning';
 import { useInstrumentalStore } from '@/features/instrumental';
 import { useSubscriptionStore } from '@/features/subscription';
 import { prepareSyncGate } from './syncService';
@@ -47,6 +47,8 @@ function clearUserStores() {
   useLearningStore.persist.clearStorage();
   usePreferencesStore.getState().clearPreferences();
   usePreferencesStore.persist.clearStorage();
+  useLevelStore.getState().reset();
+  useLevelStore.persist.clearStorage();
   useLessonSessionStore.setState({ dayKey: null, planDate: null, steps: [], estMinutes: 0, completedSlots: [], activeSlot: null });
   useLessonSessionStore.persist.clearStorage();
   useInstrumentalStore.setState({ tracks: [] });
@@ -89,7 +91,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     // profile data exists in MMKV but a Keychain session is found, sign out
     // to clear the stale session so the user sees the sign-in screen.
     const stored = mmkv.getString('pitch-coach-profile');
-    const hasProfile = !!stored && (stored.includes('"hasOnboarded":true') || stored.includes('"onboardingStep":"complete"') || stored.includes('"onboardingStep":"range-complete"') || stored.includes('"onboardingStep":"goals-complete"'));
+    const hasProfile = !!stored && (stored.includes('"hasOnboarded":true') || stored.includes('"onboardingStep":"complete"') || stored.includes('"onboardingStep":"range-complete"') || stored.includes('"onboardingStep":"goals-complete"') || stored.includes('"onboardingStep":"reminder-complete"'));
 
     // Track whether we cleared a stale session so the auth listener doesn't
     // immediately restore it from the SIGNED_OUT event's null → SIGNED_IN echo.

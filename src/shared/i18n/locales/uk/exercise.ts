@@ -2,6 +2,11 @@ import type { LocaleShape } from '../../types';
 import type { exercise as en } from '../en/exercise';
 
 export const exercise: LocaleShape<typeof en> = {
+  difficulty: {
+    easy: 'Легкий',
+    medium: 'Середній',
+    hard: 'Складний',
+  },
   verdict: {
     perfect: 'Ідеально',
     sharp: 'Трохи вище',

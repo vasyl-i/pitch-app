@@ -6,6 +6,7 @@ import { useProfileStore } from '@/entities/profile';
 import { palette } from '@/shared/theme';
 import { InstrumentalSingScreen } from '@/screens/sing';
 import { NotificationsScreen } from '@/screens/notifications';
+import { LevelCheckScreen } from '@/screens/onboarding';
 import {
   LearningPreferencesScreen,
   ExerciseSettingsScreen,
@@ -22,6 +23,8 @@ import { ManageSubscriptionScreen } from '@/screens/subscription';
 import { StaffPracticeScreen } from '@/screens/staff-practice';
 import { NewPasswordScreen, CheckEmailScreen } from '@/screens/auth';
 import { VocalMonitorScreen } from '@/screens/vocal-monitor';
+import { HissExerciseScreen } from '@/screens/breath';
+import { ShareResultScreen } from '@/screens/share-result';
 import { VocalRangeSettingsScreen, RedetectLowScreen, RedetectHighScreen, RedetectResultsScreen } from '@/screens/vocal-range';
 import type { OnboardingStackParamList, RootStackParamList } from './types';
 import { OnboardingNavigator, STACK_OPTIONS } from './stacks';
@@ -35,6 +38,7 @@ export { PasswordResetRedirect } from './PasswordResetRedirect';
 // dev-only screens, may not exist in prod builds
 const DevMenuScreen = __DEV__ ? require('@/screens/dev/DevMenuScreen').DevMenuScreen : null;
 const DevMicCalibrationScreen = __DEV__ ? require('@/screens/dev/DevMicCalibrationScreen').DevMicCalibrationScreen : null;
+const DevComponentsScreen = __DEV__ ? require('@/screens/dev/DevComponentsScreen').DevComponentsScreen : null;
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const MODAL = { presentation: 'modal' } as const;
@@ -61,14 +65,15 @@ function OnboardingHost({ initialRoute }: { initialRoute: keyof OnboardingStackP
 
 /** Onboarding or the tabs, plus every full-screen flow pushed over them. */
 export function RootNavigator() {
-  const { ready, onboarded, onboardingStart } = useRootReady();
+  const { ready, onboarded, onboardingStart, askLevel } = useRootReady();
   useHideSplash(ready);
   if (!ready) return <View style={styles.loading} />;
 
   return (
-    <RootStack.Navigator initialRouteName={onboarded ? 'Main' : 'Onboarding'} screenOptions={STACK_OPTIONS}>
+    <RootStack.Navigator initialRouteName={!onboarded ? 'Onboarding' : askLevel ? 'LevelCheck' : 'Main'} screenOptions={STACK_OPTIONS}>
       <RootStack.Screen name="Onboarding">{() => <OnboardingHost initialRoute={onboardingStart} />}</RootStack.Screen>
       <RootStack.Screen name="Main" component={MainTabs} />
+      <RootStack.Screen name="LevelCheck" component={LevelCheckScreen} options={NO_SWIPE_BACK} />
       {/* full-screen practice: no tab bar, no mid-session wandering */}
       <RootStack.Screen name="EarSession" component={EarSessionScreen} />
       <RootStack.Screen name="MelodyPractice" component={StaffPracticeScreen} options={NO_SWIPE_BACK} />
@@ -88,6 +93,8 @@ export function RootNavigator() {
       <RootStack.Screen name="LanguageSettings" component={LanguageSettingsScreen} />
       <RootStack.Screen name="ManageSubscription" component={ManageSubscriptionScreen} />
       <RootStack.Screen name="VocalMonitor" component={VocalMonitorScreen} />
+      <RootStack.Screen name="HissExercise" component={HissExerciseScreen} />
+      <RootStack.Screen name="ShareResult" component={ShareResultScreen} />
       <RootStack.Screen name="VocalRangeSettings" component={VocalRangeSettingsScreen} />
       <RootStack.Screen name="RedetectLow" component={RedetectLowScreen} />
       <RootStack.Screen name="RedetectHigh" component={RedetectHighScreen} />
@@ -99,6 +106,7 @@ export function RootNavigator() {
           {/* the auth stack's screen, reachable here for previewing only */}
           <RootStack.Screen name="DevCheckEmail" component={CheckEmailScreen as never} />
           <RootStack.Screen name="DevMicCalibration" component={DevMicCalibrationScreen} />
+          <RootStack.Screen name="DevComponents" component={DevComponentsScreen} />
         </>
       )}
     </RootStack.Navigator>

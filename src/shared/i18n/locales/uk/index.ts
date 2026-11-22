@@ -1,6 +1,7 @@
 import type { LocaleShape } from '../../types';
 import type { en } from '../en';
 import { auth } from './auth';
+import { breath } from './breath';
 import { common, nav } from './common';
 import { earTraining } from './earTraining';
 import { exercise } from './exercise';
@@ -23,6 +24,7 @@ export { ukContent } from './content';
 
 export const uk: LocaleShape<typeof en> = {
   auth,
+  breath,
   common,
   nav,
   earTraining,

@@ -1,5 +1,5 @@
-import { StyleSheet, View } from 'react-native';
-import type { PhraseSummary } from '@/features/staff-practice';
+import { Linking, StyleSheet, View } from 'react-native';
+import { useTakePlayback, type PhraseSummary } from '@/features/staff-practice';
 import { AppText, Button, useBottomInset } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
@@ -41,17 +41,51 @@ export function NoInputOverlay({ onRetry, exits }: { onRetry: () => void; exits:
   );
 }
 
-/** the round's result and where to go from it */
-export function RoundSummaryOverlay({ summary, roundLabel, primary, secondary, tertiary }: {
-  summary: PhraseSummary;
-  roundLabel?: string;
-  primary: Action;
-  secondary: Action;
-  tertiary?: Action;
-}) {
+/** the run couldn't start: why, and every way out (Settings first when the mic was denied) */
+export function ErrorOverlay({ message, micDenied, onRetry, exits }: { message: string | null; micDenied: boolean; onRetry: () => void; exits: Action[] }) {
+  const { t } = useTranslation();
   return (
     <Overlay>
-      <PhraseSummaryCard summary={summary} roundLabel={roundLabel} primary={primary} secondary={secondary} tertiary={tertiary} />
+      <AppText variant="body" center>
+        {message ?? t('staff.couldNotStart')}
+      </AppText>
+      <View style={styles.actions}>
+        {micDenied && <Button title={t('common.openSettings')} onPress={() => void Linking.openSettings()} />}
+        <Button title={t('common.tryAgain')} variant={micDenied ? 'ghost' : 'primary'} onPress={onRetry} />
+        {exits.map((a) => (
+          <Button key={a.title} title={a.title} variant="ghost" onPress={a.onPress} />
+        ))}
+      </View>
+    </Overlay>
+  );
+}
+
+/** the round's result and where to go from it */
+export function RoundSummaryOverlay({ summary, roundLabel, title, meta, primary, secondary, onClose, onShare }: {
+  summary: PhraseSummary;
+  roundLabel?: string;
+  title: string;
+  meta: string;
+  primary: Action;
+  secondary: Action;
+  onClose: () => void;
+  onShare: () => void;
+}) {
+  // lives with the card: leaving the results (next round, sing again) stops the playback
+  const take = useTakePlayback();
+  return (
+    <Overlay>
+      <PhraseSummaryCard
+        summary={summary}
+        roundLabel={roundLabel}
+        title={title}
+        meta={meta}
+        primary={primary}
+        secondary={secondary}
+        onClose={onClose}
+        onShare={onShare}
+        listen={take.available ? take : undefined}
+      />
     </Overlay>
   );
 }

@@ -26,7 +26,7 @@ export const vocalRange = {
     humBody: 'Comfortably loud, like you would when practicing.',
     noisyTitle: 'This space is a little noisy',
     noisyBody: 'Find somewhere quieter, or move away from fans and traffic, then try again.',
-    tooQuietTitle: 'We’re barely picking up your voice',
+    tooQuietTitle: 'We barely pick up your voice',
     tooQuietBody: 'Move closer to the microphone, or check that it isn’t muted, then try again.',
     errorTitle: 'Couldn’t reach the microphone',
     errorBody: 'Something went wrong starting the recorder.',

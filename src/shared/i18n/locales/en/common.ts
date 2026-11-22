@@ -22,6 +22,11 @@ export const common = {
   reminderMinute: 'Reminder minute',
   minutesShort_one: '{{count}} min',
   minutesShort_other: '{{count}} min',
+  /** an average duration, e.g. a plan step's length */
+  approxSeconds_one: '~{{count}} sec',
+  approxSeconds_other: '~{{count}} sec',
+  approxMinutes_one: '~{{count}} min',
+  approxMinutes_other: '~{{count}} min',
   daysShort_one: '{{count}}d',
   daysShort_other: '{{count}}d',
   offline: 'Offline',

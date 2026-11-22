@@ -6,10 +6,10 @@ import { palette, radii, spacing } from '@/shared/theme';
 import { PICKER_ICON_SIZE, PickerRow } from './PickerRow';
 
 /** an ear drill; one with several levels asks which to add, as chips under the row */
-export function EarPickerRow({ drill, color, minutes, added, disabled, onSelect }: {
+export function EarPickerRow({ drill, color, seconds, added, disabled, onSelect }: {
   drill: ExerciseDefinition;
   color: string;
-  minutes: number;
+  seconds: number;
   added: number;
   disabled: boolean;
   onSelect: (difficultyId?: string) => void;
@@ -25,7 +25,7 @@ export function EarPickerRow({ drill, color, minutes, added, disabled, onSelect 
 
   return (
     <View>
-      <PickerRow id={drill.id} color={color} title={drill.title} minutes={minutes} added={added} disabled={disabled} onPress={onPress} />
+      <PickerRow id={drill.id} color={color} title={drill.title} seconds={seconds} added={added} disabled={disabled} onPress={onPress} />
       {choosingLevel && levels && (
         <View style={styles.levels}>
           {levels.map((d) => (

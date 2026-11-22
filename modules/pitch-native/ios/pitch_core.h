@@ -19,6 +19,7 @@ extern "C" {
 #define PC_N_TAPS       24
 #define PC_DECIMATE     4
 #define PC_WINDOW       512
+#define PC_HISTORY      1024              /* gated retry's look-back (semi-occluded) */
 #define PC_CARRY_MAX    (PC_N_TAPS - 1)   /* 23 */
 #define PC_RMS_HISTORY  860
 
@@ -29,8 +30,9 @@ extern "C" {
 typedef struct {
     float carry[PC_CARRY_MAX];
     int   carry_len;
-    float window[PC_WINDOW];
+    float window[PC_HISTORY];  /* last PC_HISTORY decimated samples; YIN reads the newest PC_WINDOW */
     int   filled;
+    int   occluded;  /* semi-occluded sound (lip trill): looser levelled retry */
 } PitchProcessorState;
 
 typedef struct {
@@ -43,6 +45,12 @@ typedef struct {
 
 void pitch_processor_init(PitchProcessorState *state);
 void pitch_processor_reset(PitchProcessorState *state);
+
+/**
+ * The singer is on a semi-occluded sound (lip trill, hum, straw): the
+ * levelled retry accepts a shallower dip. Survives reset; init clears it.
+ */
+void pitch_processor_set_occluded(PitchProcessorState *state, int occluded);
 
 /**
  * Process one raw audio frame (44.1kHz, typically 512 samples).
@@ -130,6 +138,23 @@ int pitch_process_gated(
     int confirm,
     PitchResult *out,
     int *voiced
+);
+
+/**
+ * yin_detect with the semi-occluded flag (see pitch_processor_set_occluded).
+ * `history` (PC_HISTORY samples ending where `buffer` ends, or NULL) lets a
+ * semi-occluded window be retried gated over the longer stretch.
+ */
+int yin_detect_ex(
+    const float *buffer,
+    int length,
+    float sample_rate,
+    int occluded,
+    const float *history,
+    int history_len,
+    float *out_frequency,
+    float *out_rms,
+    float *out_clarity
 );
 
 #ifdef __cplusplus

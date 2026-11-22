@@ -177,7 +177,7 @@ export function MicError({ size = 118 }: { size?: number }) {
       {/* Warning triangle */}
       <Path
         d="M96.1909 19.5777C97.397 17.4741 98.603 17.4741 99.8091 19.5777L112.411 41.8445C113.617 43.9482 112.972 45 110.477 45H85.5234C83.028 45 82.3834 43.9482 83.5895 41.8445L96.1909 19.5777Z"
-        fill="#EEFF88"
+        fill="#F3FFA7"
       />
       {/* Triangle — exclamation line */}
       <Path

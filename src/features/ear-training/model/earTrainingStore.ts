@@ -44,6 +44,8 @@ interface EarTrainingState {
   promptStartedAt: number | null;
   /** friendly banner on the picker (mic denied, interruption, audio failure) */
   notice: string | null;
+  /** the notice is a denied mic permission: only the system Settings can fix it */
+  noticeMicDenied: boolean;
 
   set: (partial: Partial<EarTrainingState>) => void;
   reset: () => void;
@@ -67,6 +69,7 @@ const initial = {
   promptDurationMs: null,
   promptStartedAt: null,
   notice: null,
+  noticeMicDenied: false,
 };
 
 export const useEarTrainingStore = create<EarTrainingState>((set) => ({

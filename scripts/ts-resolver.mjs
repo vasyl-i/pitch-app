@@ -13,6 +13,10 @@ const SRC = path.join(HERE, '..', 'src');
 const STUBS = {
   'react-native-audio-api': path.join(HERE, 'stubs', 'react-native-audio-api.ts'),
   'react-native-mmkv': path.join(HERE, 'stubs', 'react-native-mmkv.ts'),
+  // Flow source / native-only: imported by shared audio and the pitch module
+  'react-native': path.join(HERE, 'stubs', 'react-native.ts'),
+  'expo-haptics': path.join(HERE, 'stubs', 'expo-haptics.ts'),
+  'expo-modules-core': path.join(HERE, 'stubs', 'expo-modules-core.ts'),
 };
 
 export async function resolve(specifier, context, next) {

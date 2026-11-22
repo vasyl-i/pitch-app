@@ -30,7 +30,7 @@ export const vocalRange: PtLocaleShape<typeof en> = {
     humBody: 'Num volume confortável, como quando pratica.',
     noisyTitle: 'Este espaço tem algum ruído',
     noisyBody: 'Procure um sítio mais silencioso ou afaste-se de ventoinhas e trânsito e tente novamente.',
-    tooQuietTitle: 'Mal conseguimos ouvir a sua voz',
+    tooQuietTitle: 'Mal conseguimos captar a sua voz',
     tooQuietBody: 'Aproxime-se do microfone ou confirme que não está silenciado e tente novamente.',
     errorTitle: 'Não foi possível aceder ao microfone',
     errorBody: 'Algo correu mal ao iniciar a gravação.',

@@ -1,9 +1,16 @@
+import { useState } from 'react';
 import { usePaywall, usePremiumStatus } from '@/features/subscription';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { usePracticeRounds } from './usePracticeRounds';
 import { StaffSession } from './session/StaffSession';
+import { ExerciseIntro } from './ExerciseIntro';
+import { estimateMinutes } from './exerciseMeta';
+import { useFirstDayExitGuard } from '../session/firstDay';
 
-/** A piano-roll exercise: one `StaffSession` per round, each in that round's key (see `usePracticeRounds`). */
+/**
+ * A piano-roll exercise: its info screen first, then one `StaffSession` per
+ * round, each in that round's key (see `usePracticeRounds`).
+ */
 export function StaffPracticeScreen({ navigation, route }: RootScreenProps<'MelodyPractice'>) {
   const guided = route.params.guided === true;
   // a whole song is a library choice; a lesson step always sings the excerpt
@@ -11,6 +18,20 @@ export function StaffPracticeScreen({ navigation, route }: RootScreenProps<'Melo
   const rounds = usePracticeRounds(route.params.exerciseId, guided, whole);
   const premium = usePremiumStatus().isPremium;
   const openPaywall = usePaywall('melody-practice');
+  const [started, setStarted] = useState(false);
+  // a not-sure singer leaving their first day is asked whether they mean to
+  useFirstDayExitGuard(navigation, guided);
+
+  if (!started) {
+    return (
+      <ExerciseIntro
+        exercise={rounds.exercise}
+        minutes={estimateMinutes(rounds.exercise, rounds.rate, rounds.rounds, whole)}
+        onBack={navigation.goBack}
+        onStart={() => setStarted(true)}
+      />
+    );
+  }
 
   return (
     <StaffSession

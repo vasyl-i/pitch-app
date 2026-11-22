@@ -11,4 +11,4 @@ export { i18n, t, currentLanguage, changeLanguage, isLanguage, resolveLanguage, 
 export type { Language } from './i18n';
 export { localizeContent, localizeRecord, contentText, translatedRecord } from './content';
 export { useTranslation, Trans } from 'react-i18next';
-export { intlLocale, formatHour, formatTime, formatDate, formatNumber, formatKeyName, formatLyric } from './format';
+export { intlLocale, formatHour, formatTime, formatDate, formatNumber, formatKeyName, formatLyric, formatApproxDuration } from './format';

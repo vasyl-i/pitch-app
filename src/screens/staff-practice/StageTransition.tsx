@@ -3,20 +3,19 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppText } from '@/shared/ui';
 import { spacing } from '@/shared/theme';
-import { useTranslation } from '@/shared/i18n';
 
 const EASE_IN = { duration: 320, easing: Easing.out(Easing.quad) };
 
 /**
- * The beat between the assisted attempt and the unaided one.
+ * A stage's announcement card: "Listen to the example" before the preview,
+ * "Now it's your turn!" between the preview and the unaided attempt.
  *
- * Deliberately not interactive: the run continues on the controller's timer, so
- * there is no button to hunt for and no way to stall between the two attempts —
- * the point is that the singer goes into the solo pass with the melody still
- * fresh. This is only the card; the timing lives in `runController`.
+ * Deliberately not interactive: the run continues on its own timer, so there
+ * is no button to hunt for and no way to stall — the point is that the singer
+ * goes into the next stage with the melody still fresh. This is only the
+ * card; the timing lives in `runController` and the preview's lead-in.
  */
-export function StageTransition({ startingNote = false }: { startingNote?: boolean }) {
-  const { t } = useTranslation();
+export function StageTransition({ title, body }: { title: string; body: string }) {
   const opacity = useSharedValue(0);
   const lift = useSharedValue(12);
 
@@ -31,10 +30,10 @@ export function StageTransition({ startingNote = false }: { startingNote?: boole
     <View style={styles.center}>
       <Animated.View style={style}>
         <AppText variant="title" center style={styles.title}>
-          {t('staff.transition.title')}
+          {title}
         </AppText>
         <AppText variant="body" center>
-          {startingNote ? t('staff.transition.firstNote') : t('staff.transition.onYourOwn')}
+          {body}
         </AppText>
       </Animated.View>
     </View>

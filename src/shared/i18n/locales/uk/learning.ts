@@ -19,7 +19,7 @@ export const learning: LocaleShape<typeof en> = {
   },
   improvementGoals: {
     singInTune: 'Співати чистіше',
-    hitNotes: 'Точніше влучати в ноти',
+    hitNotes: 'Розвивати музичний слух',
     feelConfident: 'Співати впевненіше',
   },
   goals: {

@@ -50,4 +50,8 @@ export const home: LocaleShape<typeof en> = {
     finishMelody: 'Послухайте мелодію й заспівайте останню ноту',
     echoInterval: 'Послухайте інтервал і повторіть його',
   },
+  firstDay: {
+    title: 'Ваша перша практика',
+    subtitle: 'Завершіть її, щоб скласти план на тиждень',
+  },
 };

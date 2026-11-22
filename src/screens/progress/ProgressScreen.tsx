@@ -15,6 +15,7 @@ import { useProgressOverview } from './useProgressOverview';
 import { StatGrid } from './ui/StatGrid';
 import { ProgressSection } from './ui/ProgressSection';
 import { MasteryChanges } from './ui/MasteryChanges';
+import { CleanRange } from './ui/CleanRange';
 
 const MICROPHONE = require('../../../assets/microphone.png');
 
@@ -42,6 +43,10 @@ export function ProgressScreen({ navigation }: ProgressScreenProps<'ProgressOver
         ) : (
           <>
             <StatGrid tiles={p.tiles} onOpen={openHistory} />
+
+            <ProgressSection title={t('progress.sections.range')}>
+              <CleanRange growth={p.range} />
+            </ProgressSection>
 
             <ProgressSection title={t('progress.sections.consistency')}>
               <PracticeCalendar practicedDays={p.calendarDays} />

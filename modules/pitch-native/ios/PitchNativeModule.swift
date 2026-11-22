@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 
 public class PitchNativeModule: Module {
@@ -7,6 +8,23 @@ public class PitchNativeModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("PitchNative")
+
+    // --- Output route ---
+
+    // Where the sound is going and how late it gets there. `latencySec` is the
+    // system's own estimate for the live route, which includes the Bluetooth
+    // link when there is one.
+    Function("outputInfo") { () -> [String: Any] in
+      let session = AVAudioSession.sharedInstance()
+      let outputs = session.currentRoute.outputs
+      let bluetoothPorts: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]
+      let bluetooth = outputs.contains { bluetoothPorts.contains($0.portType) }
+      return [
+        "bluetooth": bluetooth,
+        "name": outputs.first?.portName ?? "",
+        "latencySec": session.outputLatency + session.ioBufferDuration,
+      ]
+    }
 
     // --- Processor lifecycle ---
 
@@ -22,6 +40,12 @@ public class PitchNativeModule: Module {
     Function("resetProcessor") { (id: Int) in
       guard let ptr = self.processors[id] else { return }
       pitch_processor_reset(ptr)
+    }
+
+    // Semi-occluded sound (lip trill, hum, straw): the levelled retry accepts a shallower dip.
+    Function("setOccluded") { (id: Int, occluded: Bool) in
+      guard let ptr = self.processors[id] else { return }
+      pitch_processor_set_occluded(ptr, occluded ? 1 : 0)
     }
 
     Function("destroyProcessor") { (id: Int) in

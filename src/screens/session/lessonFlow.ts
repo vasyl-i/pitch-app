@@ -14,10 +14,13 @@ import {
   useLessonSessionStore,
   usePreferencesStore,
   SLOT_LABELS,
-  resolveEntries,
+  useLevelStore,
+  lessonFromWeeklyPlan,
   jsDateToWeekdayIndex,
+  firstDayActiveOn,
+  FIRST_DAY_ENTRIES,
 } from '@/features/learning';
-import type { GuidedStep, LessonStep, WeeklyExerciseEntry } from '@/features/learning';
+import type { GuidedStep } from '@/features/learning';
 import { currentStreak, localDayKey, noteHeatmap, useProgressStore } from '@/features/progress';
 import { resolveEntitlements, useSubscriptionStore } from '@/features/subscription';
 import { useProfileStore } from '@/entities/profile';
@@ -49,6 +52,9 @@ function adaptiveUnlocked(): boolean {
  * rewrites identical preferences on each launch.
  */
 export function planKey(now = new Date()): string {
+  // the first day is the same fixed list whatever the preferences, so nothing
+  // else may regenerate it — not even the weekly plan its end builds
+  if (firstDayActiveOn(todayKey(now))) return `${todayKey(now)}:first-day`;
   const prefs = usePreferencesStore.getState().preferences;
   const weekday = jsDateToWeekdayIndex(now);
   const dayEntries = prefs?.weeklyPlan?.[weekday];
@@ -76,6 +82,8 @@ export function planKey(now = new Date()): string {
  * the user's daily minutes with repetitions.
  */
 function generateToday() {
+  // the first day runs each exercise once, however long the singer's days are
+  if (firstDayActiveOn(todayKey())) return lessonFromWeeklyPlan(todayKey(), [...FIRST_DAY_ENTRIES]);
   const dailyMinutes = usePreferencesStore.getState().preferences?.dailyMinutes ?? 15;
   // scales and arpeggios climb a key per round, only as far as the voice goes
   const { profile, autoTranspose } = useProfileStore.getState();
@@ -120,24 +128,6 @@ function pickTodaysExercises() {
   });
 }
 
-/** Build a DailyLesson from custom weekly plan entries. */
-function lessonFromWeeklyPlan(dayKey: string, entries: WeeklyExerciseEntry[]) {
-  const resolved = resolveEntries(entries);
-  const steps: LessonStep[] = resolved.map(({ entry, activity }, i) => ({
-    slot: `step-${i}`,
-    activity,
-    difficultyId: entry.difficultyId,
-    reason: t('learning.reasons.weeklyPlan'),
-    estMinutes: activity.minutes,
-  }));
-  return {
-    dayKey,
-    focus: null,
-    steps,
-    estMinutes: steps.reduce((sum, s) => sum + s.estMinutes, 0),
-  };
-}
-
 /**
  * Snapshot today's plan once every persisted store is hydrated — snapshotting
  * from empty stores would freeze a junk plan for the whole day. Calls `ready`
@@ -148,6 +138,7 @@ export function ensureTodaysLesson(ready?: () => void) {
   // generating before it hydrates would snapshot a *free* plan for a paying
   // user and freeze it there for the rest of the day
   const stores = [
+    useLevelStore,
     useProgressStore,
     useLearningStore,
     usePreferencesStore,

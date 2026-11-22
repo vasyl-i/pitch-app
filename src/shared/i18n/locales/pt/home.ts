@@ -50,4 +50,8 @@ export const home: PtLocaleShape<typeof en> = {
     finishMelody: 'Ouça uma melodia e cante a última nota',
     echoInterval: 'Ouça um intervalo e repita-o',
   },
+  firstDay: {
+    title: 'A sua primeira prática',
+    subtitle: 'Termine-a para criar o seu plano semanal',
+  },
 };

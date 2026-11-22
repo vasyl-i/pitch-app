@@ -1,16 +1,8 @@
 import { currentLanguage, localizeContent, type Language } from '../../shared/i18n';
+import { seq } from './sequence';
+import { techniqueExercises } from './technique';
+import { generatedBasicExercises, generatedAdvancedExercises } from './generated';
 import type { Exercise, TargetNote } from './types';
-
-// Build sequential notes from [midi, beats, lyric?] triples at a given tempo.
-function seq(bpm: number, pairs: [number, number, string?][]): TargetNote[] {
-  const beat = 60 / bpm;
-  let t = 0;
-  return pairs.map(([midi, beats, lyric]) => {
-    const note: TargetNote = { midi, start: +t.toFixed(3), duration: +(beats * beat).toFixed(3), lyric };
-    t += beats * beat;
-    return note;
-  });
-}
 
 // note constants (C4 = 60)
 const C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, B4 = 71, C5 = 72, G3 = 55;
@@ -100,34 +92,38 @@ const maryLamb: Exercise = {
   title: 'Mary Had a Little Lamb',
   source: 'Traditional · public domain',
   key: 'C major',
-  bpm: 104,
+  bpm: 92,
   category: 'melody',
   difficulty: 'easy',
-  notes: seq(104, [
+  notes: seq(92, [
     [E4, 1, 'Ma'], [D4, 1, 'ry'], [C4, 1, 'had'], [D4, 1, 'a'], [E4, 1, 'lit'], [E4, 1, 'tle'], [E4, 2, 'lamb'],
     [D4, 1, 'lit'], [D4, 1, 'tle'], [D4, 2, 'lamb'], [E4, 1, 'lit'], [G4, 1, 'tle'], [G4, 2, 'lamb'],
   ]),
 };
+
+// the whole song once through, taken from a piano MIDI and moved from F down to C
+const frereJacquesFull = seq(96, [
+  [C4, 1, 'Frè'], [D4, 1, 're'], [E4, 1, 'Jac'], [C4, 1, 'ques'],
+  [C4, 1, 'Frè'], [D4, 1, 're'], [E4, 1, 'Jac'], [C4, 1, 'ques'],
+  [E4, 1, 'Dor'], [F4, 1, 'mez'], [G4, 2, 'vous'],
+  [E4, 1, 'Dor'], [F4, 1, 'mez'], [G4, 2, 'vous'],
+  [G4, 0.5, 'Son'], [A4, 0.5, 'nez'], [G4, 0.5, 'les'], [F4, 0.5, 'ma'], [E4, 1, 'ti'], [C4, 1, 'nes'],
+  [G4, 0.5, 'Son'], [A4, 0.5, 'nez'], [G4, 0.5, 'les'], [F4, 0.5, 'ma'], [E4, 1, 'ti'], [C4, 1, 'nes'],
+  [C4, 1, 'Ding'], [G3, 1, 'dang'], [C4, 2, 'dong'],
+  [C4, 1, 'Ding'], [G3, 1, 'dang'], [C4, 2, 'dong'],
+]);
 
 const frereJacques: Exercise = {
   id: 'frere-jacques',
   title: 'Frère Jacques',
   source: 'Traditional · public domain',
   key: 'C major',
-  bpm: 110,
+  bpm: 96,
   category: 'melody',
   difficulty: 'medium',
-  // the whole song once through, taken from a piano MIDI and moved from F down to C
-  notes: seq(110, [
-    [C4, 1, 'Frè'], [D4, 1, 're'], [E4, 1, 'Jac'], [C4, 1, 'ques'],
-    [C4, 1, 'Frè'], [D4, 1, 're'], [E4, 1, 'Jac'], [C4, 1, 'ques'],
-    [E4, 1, 'Dor'], [F4, 1, 'mez'], [G4, 2, 'vous'],
-    [E4, 1, 'Dor'], [F4, 1, 'mez'], [G4, 2, 'vous'],
-    [G4, 0.5, 'Son'], [A4, 0.5, 'nez'], [G4, 0.5, 'les'], [F4, 0.5, 'ma'], [E4, 1, 'ti'], [C4, 1, 'nes'],
-    [G4, 0.5, 'Son'], [A4, 0.5, 'nez'], [G4, 0.5, 'les'], [F4, 0.5, 'ma'], [E4, 1, 'ti'], [C4, 1, 'nes'],
-    [C4, 1, 'Ding'], [G3, 1, 'dang'], [C4, 2, 'dong'],
-    [C4, 1, 'Ding'], [G3, 1, 'dang'], [C4, 2, 'dong'],
-  ]),
+  // the opening, so a run stays short; the whole song is one tap away in the library
+  notes: frereJacquesFull.slice(0, 14),
+  fullNotes: frereJacquesFull,
 };
 
 // ---- songs taken from MIDI files ------------------------------------------
@@ -136,16 +132,20 @@ const frereJacques: Exercise = {
 // written values. Songs in flat keys are moved to the nearest key the staff
 // spells without flats (the session moves every song into the singer's range
 // anyway). Long ones are cut at the end of a phrase that resolves home.
+//
+// A song longer than ~15 s sings only its opening in a plan or a lesson
+// (`notes`), since a run plays it three times; the whole of it stays in
+// `fullNotes`, behind "Sing the whole song" in the library.
 
 const londonBridge: Exercise = {
   id: 'london-bridge',
   title: 'London Bridge Is Falling Down',
   source: 'Traditional · public domain',
   key: 'C major',
-  bpm: 84,
+  bpm: 70,
   category: 'melody',
   difficulty: 'easy',
-  notes: seq(84, [
+  notes: seq(70, [
     [G4, 0.75, 'Lon'], [A4, 0.25, 'don'], [G4, 0.5, 'Bridge'], [F4, 0.5, 'is'], [E4, 0.5, 'fall'], [F4, 0.5, 'ing'], [G4, 1, 'down'],
     [D4, 0.5, 'fall'], [E4, 0.5, 'ing'], [F4, 1, 'down'], [E4, 0.5, 'fall'], [F4, 0.5, 'ing'], [G4, 1, 'down'],
     [G4, 0.75, 'Lon'], [A4, 0.25, 'don'], [G4, 0.5, 'Bridge'], [F4, 0.5, 'is'], [E4, 0.5, 'fall'], [F4, 0.5, 'ing'], [G4, 1, 'down'],
@@ -159,10 +159,10 @@ const oldMacDonald: Exercise = {
   title: 'Old MacDonald Had a Farm',
   source: 'Traditional · public domain',
   key: 'G major',
-  bpm: 90,
+  bpm: 74,
   category: 'melody',
   difficulty: 'easy',
-  notes: seq(90, [
+  notes: seq(74, [
     [G4, 0.5, 'Old'], [G4, 0.5, 'Mac'], [G4, 0.5, 'Don'], [D4, 0.5, 'ald'], [E4, 0.5, 'had'], [E4, 0.5, 'a'], [D4, 1, 'farm'],
     [B4, 0.5, 'E'], [B4, 0.5, 'I'], [A4, 0.5, 'E'], [A4, 0.5, 'I'], [G4, 1.5, 'O'], [D4, 0.5, 'And'],
     [G4, 0.5, 'on'], [G4, 0.5, 'his'], [G4, 0.5, 'farm'], [D4, 0.5, 'he'], [E4, 0.5, 'had'], [E4, 0.5, 'a'], [D4, 1, 'cow'],
@@ -170,24 +170,35 @@ const oldMacDonald: Exercise = {
   ]),
 };
 
+const baaBaaFull = seq(80, [
+  [C4, 1, 'Baa'], [C4, 1, 'baa'], [G4, 1, 'black'], [G4, 1, 'sheep'],
+  [A4, 0.5, 'have'], [B4, 0.5, 'you'], [C5, 0.5, 'a'], [A4, 0.5, 'ny'], [G4, 2, 'wool'],
+  [F4, 1, 'Yes'], [F4, 1, 'sir'], [E4, 1, 'yes'], [E4, 1, 'sir'], [D4, 1, 'three'], [D4, 1, 'bags'], [C4, 2, 'full'],
+  [G4, 1, 'One'], [G4, 0.5, 'for'], [G4, 0.5, 'the'], [F4, 1, 'mas'], [F4, 0.5, 'ter'], [F4, 0.5, 'and'],
+  [E4, 1, 'one'], [E4, 0.5, 'for'], [E4, 0.5, 'the'], [D4, 1.5, 'dame'], [D4, 0.5, 'and'],
+  [G4, 1, 'one'], [G4, 0.5, 'for'], [G4, 0.5, 'the'], [F4, 0.5, 'lit'], [G4, 0.5, 'tle'], [A4, 0.5, 'boy'], [F4, 0.5, 'who'],
+  [E4, 1, 'lives'], [D4, 0.5, 'down'], [D4, 0.5, 'the'], [C4, 2, 'lane'],
+]);
+
 const baaBaa: Exercise = {
   id: 'baa-baa-black-sheep',
   title: 'Baa, Baa, Black Sheep',
   source: 'Traditional · public domain',
   key: 'C major',
-  bpm: 98,
+  bpm: 80,
   category: 'melody',
   difficulty: 'medium',
-  notes: seq(98, [
-    [C4, 1, 'Baa'], [C4, 1, 'baa'], [G4, 1, 'black'], [G4, 1, 'sheep'],
-    [A4, 0.5, 'have'], [B4, 0.5, 'you'], [C5, 0.5, 'a'], [A4, 0.5, 'ny'], [G4, 2, 'wool'],
-    [F4, 1, 'Yes'], [F4, 1, 'sir'], [E4, 1, 'yes'], [E4, 1, 'sir'], [D4, 1, 'three'], [D4, 1, 'bags'], [C4, 2, 'full'],
-    [G4, 1, 'One'], [G4, 0.5, 'for'], [G4, 0.5, 'the'], [F4, 1, 'mas'], [F4, 0.5, 'ter'], [F4, 0.5, 'and'],
-    [E4, 1, 'one'], [E4, 0.5, 'for'], [E4, 0.5, 'the'], [D4, 1.5, 'dame'], [D4, 0.5, 'and'],
-    [G4, 1, 'one'], [G4, 0.5, 'for'], [G4, 0.5, 'the'], [F4, 0.5, 'lit'], [G4, 0.5, 'tle'], [A4, 0.5, 'boy'], [F4, 0.5, 'who'],
-    [E4, 1, 'lives'], [D4, 0.5, 'down'], [D4, 0.5, 'the'], [C4, 2, 'lane'],
-  ]),
+  // the opening, so a run stays short; the whole song is one tap away in the library
+  notes: baaBaaFull.slice(0, 16),
+  fullNotes: baaBaaFull,
 };
+
+const yankeeDoodleFull = seq(92, [
+  [G4, 1, 'Yan'], [G4, 1, 'kee'], [A4, 1, 'Doo'], [B4, 1, 'dle'], [G4, 1, 'went'], [B4, 1, 'to'], [A4, 1, 'town'], [D4, 1, 'a'],
+  [G4, 1, 'rid'], [G4, 1, 'ing'], [A4, 1, 'on'], [B4, 1, 'a'], [G4, 2, 'po'], [FS4, 2, 'ny'],
+  [G4, 1, 'Stuck'], [G4, 1, 'a'], [A4, 1, 'feath'], [B4, 1, 'er'], [C5, 1, 'in'], [B4, 1, 'his'], [A4, 1, 'cap'], [G4, 1, 'and'],
+  [FS4, 1, 'called'], [D4, 1, 'it'], [E4, 1, 'ma'], [FS4, 1, 'ca'], [G4, 2, 'ro'], [G4, 2, 'ni'],
+]);
 
 // the tune is the piccolo line of a band arrangement, an octave down
 const yankeeDoodle: Exercise = {
@@ -195,33 +206,46 @@ const yankeeDoodle: Exercise = {
   title: 'Yankee Doodle',
   source: 'Traditional · public domain',
   key: 'G major',
-  bpm: 116,
+  bpm: 92,
   category: 'melody',
   difficulty: 'medium',
-  notes: seq(116, [
-    [G4, 1, 'Yan'], [G4, 1, 'kee'], [A4, 1, 'Doo'], [B4, 1, 'dle'], [G4, 1, 'went'], [B4, 1, 'to'], [A4, 1, 'town'], [D4, 1, 'a'],
-    [G4, 1, 'rid'], [G4, 1, 'ing'], [A4, 1, 'on'], [B4, 1, 'a'], [G4, 2, 'po'], [FS4, 2, 'ny'],
-    [G4, 1, 'Stuck'], [G4, 1, 'a'], [A4, 1, 'feath'], [B4, 1, 'er'], [C5, 1, 'in'], [B4, 1, 'his'], [A4, 1, 'cap'], [G4, 1, 'and'],
-    [FS4, 1, 'called'], [D4, 1, 'it'], [E4, 1, 'ma'], [FS4, 1, 'ca'], [G4, 2, 'ro'], [G4, 2, 'ni'],
-  ]),
+  // the opening, so a run stays short; the whole song is one tap away in the library
+  notes: yankeeDoodleFull.slice(0, 14),
+  fullNotes: yankeeDoodleFull,
 };
 
-// one verse, moved from E♭ down to D; the name is "singer" so every note has a syllable
+const happyBirthdayFull = seq(72, [
+  [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [E4, 1, 'birth'], [D4, 1, 'day'], [G4, 1, 'to'], [FS4, 2, 'you'],
+  [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [E4, 1, 'birth'], [D4, 1, 'day'], [A4, 1, 'to'], [G4, 2, 'you'],
+  [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [D5, 1, 'birth'], [B4, 1, 'day'], [G4, 1, 'dear'], [FS4, 1, 'sing'], [E4, 1, 'er'],
+  [C5, 0.75, 'Hap'], [C5, 0.25, 'py'], [B4, 1, 'birth'], [G4, 1, 'day'], [A4, 1, 'to'], [G4, 3, 'you'],
+]);
+
+// one verse, moved down a semitone: from E♭ major (starting on B♭) to G major
+// (starting on D); the name is "singer" so every note has a syllable
 const happyBirthday: Exercise = {
   id: 'happy-birthday',
   title: 'Happy Birthday to You',
   source: 'Traditional · public domain',
-  key: 'D major',
-  bpm: 84,
+  key: 'G major',
+  bpm: 72,
   category: 'melody',
   difficulty: 'medium',
-  notes: seq(84, [
-    [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [E4, 1, 'birth'], [D4, 1, 'day'], [G4, 1, 'to'], [FS4, 2, 'you'],
-    [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [E4, 1, 'birth'], [D4, 1, 'day'], [A4, 1, 'to'], [G4, 2, 'you'],
-    [D4, 0.75, 'Hap'], [D4, 0.25, 'py'], [D5, 1, 'birth'], [B4, 1, 'day'], [G4, 1, 'dear'], [FS4, 1, 'sing'], [E4, 1, 'er'],
-    [C5, 0.75, 'Hap'], [C5, 0.25, 'py'], [B4, 1, 'birth'], [G4, 1, 'day'], [A4, 1, 'to'], [G4, 3, 'you'],
-  ]),
+  // the opening, so a run stays short; the whole song is one tap away in the library
+  notes: happyBirthdayFull.slice(0, 12),
+  fullNotes: happyBirthdayFull,
 };
+
+const threeBlindMiceFull = seq(84, [
+  [E4, 1.5, 'Three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
+  [E4, 1.5, 'Three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
+  [G4, 1.5, 'See'], [F4, 1, 'how'], [F4, 0.5, 'they'], [E4, 3, 'run'],
+  [G4, 1.5, 'See'], [F4, 1, 'how'], [F4, 0.5, 'they'], [E4, 2.5, 'run'], [G4, 0.5, 'They'],
+  [C5, 1, 'all'], [C5, 0.5, 'ran'], [B4, 0.5, 'af'], [A4, 0.5, 'ter'], [B4, 0.5, 'the'], [C5, 1, 'far'], [G4, 0.5, "mer's"], [G4, 1, 'wife'], [G4, 0.5, 'who'],
+  [C5, 0.5, 'cut'], [C5, 0.5, 'off'], [C5, 0.5, 'their'], [B4, 0.5, 'tails'], [A4, 0.5, 'with'], [B4, 0.5, 'a'], [C5, 1, 'carv'], [G4, 0.5, 'ing'], [G4, 1, 'knife'], [G4, 0.5, 'did'],
+  [C5, 0.5, 'ev'], [C5, 0.5, 'er'], [C5, 0.5, 'you'], [B4, 0.5, 'see'], [A4, 0.5, 'such'], [B4, 0.5, 'a'], [C5, 0.5, 'thing'], [G4, 0.5, 'in'], [G4, 0.5, 'your'], [G4, 1, 'life'], [F4, 0.5, 'as'],
+  [E4, 1.5, 'three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
+]);
 
 // the whole round; the "farmer's wife" run is quick, so it starts well below the file's 135
 const threeBlindMice: Exercise = {
@@ -229,19 +253,12 @@ const threeBlindMice: Exercise = {
   title: 'Three Blind Mice',
   source: 'Traditional · public domain',
   key: 'C major',
-  bpm: 104,
+  bpm: 84,
   category: 'melody',
   difficulty: 'hard',
-  notes: seq(104, [
-    [E4, 1.5, 'Three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
-    [E4, 1.5, 'Three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
-    [G4, 1.5, 'See'], [F4, 1, 'how'], [F4, 0.5, 'they'], [E4, 3, 'run'],
-    [G4, 1.5, 'See'], [F4, 1, 'how'], [F4, 0.5, 'they'], [E4, 2.5, 'run'], [G4, 0.5, 'They'],
-    [C5, 1, 'all'], [C5, 0.5, 'ran'], [B4, 0.5, 'af'], [A4, 0.5, 'ter'], [B4, 0.5, 'the'], [C5, 1, 'far'], [G4, 0.5, "mer's"], [G4, 1, 'wife'], [G4, 0.5, 'who'],
-    [C5, 0.5, 'cut'], [C5, 0.5, 'off'], [C5, 0.5, 'their'], [B4, 0.5, 'tails'], [A4, 0.5, 'with'], [B4, 0.5, 'a'], [C5, 1, 'carv'], [G4, 0.5, 'ing'], [G4, 1, 'knife'], [G4, 0.5, 'did'],
-    [C5, 0.5, 'ev'], [C5, 0.5, 'er'], [C5, 0.5, 'you'], [B4, 0.5, 'see'], [A4, 0.5, 'such'], [B4, 0.5, 'a'], [C5, 0.5, 'thing'], [G4, 0.5, 'in'], [G4, 0.5, 'your'], [G4, 1, 'life'], [F4, 0.5, 'as'],
-    [E4, 1.5, 'three'], [D4, 1.5, 'blind'], [C4, 3, 'mice'],
-  ]),
+  // the opening, so a run stays short; the whole song is one tap away in the library
+  notes: threeBlindMiceFull.slice(0, 10),
+  fullNotes: threeBlindMiceFull,
 };
 
 const odeToJoyNotes = seq(84, [
@@ -546,7 +563,36 @@ export function isSong(e: Pick<Exercise, 'category'>): boolean {
   return e.category === 'melody';
 }
 
-const library: Exercise[] = [...basicExercises, ...advancedExercises];
+/** the sound a note is sung on when the exercise names none: a neutral "la" */
+const DEFAULT_SYLLABLE = 'La';
+
+/**
+ * Every note carries the sound it is sung on, for the piano roll to show. A
+ * note written without one continues the previous note's sound (a lip trill
+ * marked once runs through the phrase); an exercise that names none at all is
+ * sung on "la".
+ */
+function withSyllables(notes: TargetNote[]): TargetNote[] {
+  let current = notes.find((n) => n.lyric)?.lyric ?? DEFAULT_SYLLABLE;
+  return notes.map((n) => {
+    if (n.lyric) current = n.lyric;
+    return n.lyric ? n : { ...n, lyric: current };
+  });
+}
+
+const sung = (e: Exercise): Exercise => ({
+  ...e,
+  notes: withSyllables(e.notes),
+  ...(e.fullNotes && { fullNotes: withSyllables(e.fullNotes) }),
+});
+
+const library: Exercise[] = [
+  ...techniqueExercises,
+  ...basicExercises,
+  ...generatedBasicExercises,
+  ...advancedExercises,
+  ...generatedAdvancedExercises,
+].map(sung);
 
 // English text above is the source; translations overlay it by id
 localizeContent('exercise', library.filter((e) => !isSong(e)), (e) => e.id, ['title']);

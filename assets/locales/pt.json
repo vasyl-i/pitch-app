@@ -1,7 +1,9 @@
 {
   "ios": {
     "CFBundleDisplayName": "PitchGym",
-    "NSMicrophoneUsageDescription": "A PitchGym ouve-o cantar para lhe mostrar que nota está a dar. O áudio nunca sai do seu dispositivo."
+    "NSMicrophoneUsageDescription": "A PitchGym ouve-o cantar para lhe mostrar que nota está a dar. O áudio nunca sai do seu dispositivo.",
+    "NSPhotoLibraryUsageDescription": "A PitchGym usa a sua fototeca apenas para partilhar ou guardar imagens do seu progresso que escolher partilhar.",
+    "NSPhotoLibraryAddUsageDescription": "A PitchGym guarda imagens do seu progresso na sua fototeca quando escolhe partilhá-las."
   },
   "android": {
     "app_name": "PitchGym"

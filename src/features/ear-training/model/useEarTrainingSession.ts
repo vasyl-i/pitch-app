@@ -122,10 +122,10 @@ export function useEarTrainingSession() {
   };
 
   /** abort the session with a friendly banner on the picker */
-  const failSession = (notice: string) => {
+  const failSession = (notice: string, micDenied = false) => {
     stopEverything();
     useEarTrainingStore.getState().reset();
-    setStore({ notice });
+    setStore({ notice, noticeMicDenied: micDenied });
   };
 
   useEffect(() => {
@@ -194,7 +194,7 @@ export function useEarTrainingSession() {
       if (!guard.isCurrent(gen)) return;
       await ensurePlaybackReady({ micHeld: true });
     } catch (err) {
-      if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err));
+      if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err), err instanceof MicPermissionError);
       return;
     }
     if (!guard.isCurrent(gen)) return;
@@ -279,7 +279,7 @@ export function useEarTrainingSession() {
       try {
         await ensureMic(gen);
       } catch (err) {
-        if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err));
+        if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err), err instanceof MicPermissionError);
         return;
       }
       if (!guard.isCurrent(gen)) return;
@@ -339,7 +339,7 @@ export function useEarTrainingSession() {
     try {
       await ensurePlaybackReady({ micHeld: false });
     } catch (err) {
-      if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err));
+      if (guard.isCurrent(gen)) failSession(friendlyStartupMessage(err), err instanceof MicPermissionError);
       return;
     }
     if (!guard.isCurrent(gen)) return;
@@ -438,7 +438,7 @@ export function useEarTrainingSession() {
       await ensurePlaybackReady({ micHeld: false });
     } catch (err) {
       if (!guard.isCurrent(gen)) return;
-      failSession(friendlyStartupMessage(err));
+      failSession(friendlyStartupMessage(err), err instanceof MicPermissionError);
       return;
     }
     if (!guard.isCurrent(gen)) return;

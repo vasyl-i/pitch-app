@@ -53,6 +53,36 @@ export function __resetOscillators(): void {
   __oscillators.length = 0;
 }
 
+/** a decoded sample: only its identity matters here */
+class FakeBuffer {
+  asset: unknown;
+  constructor(asset: unknown) {
+    this.asset = asset;
+  }
+}
+
+/** a sampled note (pianoSampler's voices) */
+class FakeBufferSource extends FakeNode {
+  buffer: FakeBuffer | null = null;
+  detune = new FakeParam();
+  playbackRate = new FakeParam();
+  startedAt: number | null = null;
+  stoppedAt: number | null = null;
+  start(at: number): void {
+    this.startedAt = at;
+  }
+  stop(at: number): void {
+    this.stoppedAt = at;
+  }
+}
+
+/** Every sampled note scheduled during a test — the instrument voices. */
+export const __sources: FakeBufferSource[] = [];
+
+export function __resetSources(): void {
+  __sources.length = 0;
+}
+
 export class AudioContext {
   destination = new FakeNode();
   get currentTime(): number {
@@ -68,6 +98,14 @@ export class AudioContext {
   }
   createGain(): FakeGain {
     return new FakeGain();
+  }
+  createBufferSource(): FakeBufferSource {
+    const source = new FakeBufferSource();
+    __sources.push(source);
+    return source;
+  }
+  async decodeAudioData(asset: unknown): Promise<FakeBuffer> {
+    return new FakeBuffer(asset);
   }
   async resume(): Promise<void> {}
 }

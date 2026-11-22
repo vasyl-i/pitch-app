@@ -43,6 +43,7 @@ import {
   centsToTarget,
   compareAttempts,
   createPhraseEvaluator,
+  isSemiOccluded,
   type AttemptComparison,
   type Exercise,
   type NoteResult,
@@ -62,6 +63,13 @@ const TRAIL_SECONDS = 6;
 const GRADE_LAG_SEC = 0.05;
 /** while the jump guard holds a frame back the live pitch stays put, but not for longer than this */
 const LIVE_HOLD_MS = 120;
+/**
+ * On a lip trill or hum the detector misses a frame here and there even while
+ * the voice never stops: the lips chop it 20–30 times a second. The live pitch
+ * holds across a gap this short instead of blinking out, so a steady trill
+ * reads as steady. Display only: nothing is graded or drawn for the gap.
+ */
+const OCCLUDED_BRIDGE_MS = 200;
 /** silent beat between one stage's audio ending and the next beginning */
 export const DEMO_GAP_MS = 600;
 /** how long the "now try it on your own" card holds before the solo stage */
@@ -120,6 +128,11 @@ export interface RunControllerOptions {
   /** called before a stage begins — async so the hook can release/acquire the mic */
   onBeforeStage?(stage: RunStage): Promise<void> | void;
   /**
+   * `onBeforeStage` threw (e.g. the mic permission was denied): the stage
+   * does not begin, and the run waits here until `startRun()` is called again
+   */
+  onStageFailed?(err: unknown): void;
+  /**
    * the "your turn" card has just appeared, `TRANSITION_MS` before the mic
    * opens — the moment to sound a starting note, which must have died away
    * by then
@@ -131,6 +144,12 @@ export interface RunControllerOptions {
    * singing along and then singing it unaided would triple a long song.
    */
   singAlongOnly?: boolean;
+  /**
+   * Go from the demonstration straight to the solo pass, with no sing-along
+   * between. Defaults to the SKIP_ACCOMPANIED_STAGE feature flag; tests set
+   * it to drive each flow.
+   */
+  skipAccompanied?: boolean;
   now?(): number;
 }
 
@@ -173,8 +192,10 @@ export function createRunController({
   store,
   onWellSungNote,
   onBeforeStage,
+  onStageFailed,
   cueSolo,
   singAlongOnly = false,
+  skipAccompanied = SKIP_ACCOMPANIED_STAGE,
   now = Date.now,
 }: RunControllerOptions): RunController {
   // one evaluator per scored attempt: same engine, same exercise, two
@@ -195,6 +216,8 @@ export function createRunController({
    */
   const jumpGuard = createPitchJumpGuard<number>();
   let lastReleasedAt = 0;
+  /** how long the live pitch outlasts a plain dropout (see OCCLUDED_BRIDGE_MS) */
+  const dropoutBridgeMs = isSemiOccluded(exercise) ? OCCLUDED_BRIDGE_MS : 0;
   /** last graded frame's phrase time — back-dating must never reorder frames */
   let lastFrameT = -Infinity;
   /** phrase time a frame was sung at, kept in order for the evaluator's binary search */
@@ -269,9 +292,19 @@ export function createRunController({
     }, interval);
   };
 
+  /** run the stage hook; false when the stage must not begin (disposed, or the hook failed) */
+  const prepareStage = async (next: RunStage): Promise<boolean> => {
+    try {
+      await onBeforeStage?.(next);
+    } catch (err) {
+      if (!disposed) onStageFailed?.(err);
+      return false;
+    }
+    return !disposed;
+  };
+
   const startPlaybackStage = async (next: 'listen' | 'accompanied', status: StaffStatus, player: MelodyPlayer) => {
-    await onBeforeStage?.(next);
-    if (disposed) return;
+    if (!(await prepareStage(next))) return;
     stage = next;
     store.clearStageFeedback();
     trail.length = 0;
@@ -303,8 +336,7 @@ export function createRunController({
   };
 
   const beginSoloStage = async () => {
-    await onBeforeStage?.('solo');
-    if (disposed) return;
+    if (!(await prepareStage('solo'))) return;
     stage = 'solo';
     store.clearStageFeedback();
     trail.length = 0;
@@ -380,8 +412,9 @@ export function createRunController({
       if (ui) store.setPitch({ liveMidi: last.midi, liveCents, liveRms: rms, ...(trailDue && { trail: [...trail] }) });
       return;
     }
-    // a frame held for confirmation leaves the live pitch where it was, briefly
-    if (held && at - lastReleasedAt <= LIVE_HOLD_MS) return;
+    // a frame held for confirmation, or a trill's momentary dropout, leaves
+    // the live pitch where it was, briefly
+    if (at - lastReleasedAt <= Math.max(held ? LIVE_HOLD_MS : 0, dropoutBridgeMs)) return;
     if (ui) store.setPitch({ liveMidi: null, liveCents: null, liveRms: rms, ...(trailDue && { trail: [...trail] }) });
   };
 
@@ -389,7 +422,7 @@ export function createRunController({
     if (disposed || stage !== 'listen') return;
     demo.stop();
 
-    if (SKIP_ACCOMPANIED_STAGE) {
+    if (skipAccompanied) {
       // Skip the accompanied stage — go straight to solo via transition
       stageTimer = setTimeout(() => {
         stageTimer = null;

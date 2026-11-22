@@ -14,7 +14,7 @@ import { WeekdaySection } from './WeekdaySection';
 
 export function WeeklyPlanScreen({ navigation }: RootScreenProps<'WeeklyPlan'>) {
   const { t } = useTranslation();
-  const { weeklyPlan, expanded, toggleDay, removeExercise } = useWeeklyPlan();
+  const { weeklyPlan, dailyMinutes, range, expanded, toggleDay, removeExercise, resetDay } = useWeeklyPlan();
 
   return (
     <Screen noBottomPadding>
@@ -30,10 +30,13 @@ export function WeeklyPlanScreen({ navigation }: RootScreenProps<'WeeklyPlan'>) 
                 key={day}
                 label={label}
                 entries={weeklyPlan[day] ?? []}
+                dailyMinutes={dailyMinutes}
+                range={range}
                 expanded={expanded === day}
                 onToggle={() => toggleDay(day)}
                 onRemove={(index) => removeExercise(day, index)}
                 onAdd={() => navigation.navigate('ExercisePicker', { dayIndex: day })}
+                onReset={() => resetDay(day)}
               />
             );
           })}

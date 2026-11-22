@@ -1,7 +1,9 @@
 {
   "ios": {
     "CFBundleDisplayName": "PitchGym",
-    "NSMicrophoneUsageDescription": "PitchGym listens while you sing to show you the note you are hitting. Audio never leaves your device."
+    "NSMicrophoneUsageDescription": "PitchGym listens while you sing to show you the note you are hitting. Audio never leaves your device.",
+    "NSPhotoLibraryUsageDescription": "PitchGym uses your photo library only to share or save images of your progress that you choose to share.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym saves images of your progress to your photo library when you choose to share them."
   },
   "android": {
     "app_name": "PitchGym"

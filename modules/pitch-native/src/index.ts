@@ -83,6 +83,17 @@ export class NativePitchProcessor {
     };
   }
 
+  /**
+   * The singer is on a semi-occluded sound (lip trill, hum, straw): a window
+   * plain YIN finds no period in is levelled and retried with a looser
+   * threshold. A binary built before this existed (an OTA update) lacks it
+   * and keeps the strict retry, which is the safe direction.
+   */
+  setOccluded(occluded: boolean): void {
+    if (this.destroyed || typeof PitchNative.setOccluded !== 'function') return;
+    PitchNative.setOccluded(this.id, occluded);
+  }
+
   reset(): void {
     if (!this.destroyed) PitchNative.resetProcessor(this.id);
   }

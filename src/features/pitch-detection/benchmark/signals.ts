@@ -99,6 +99,71 @@ export function tone(freq: number, sampleCount: number, sampleRate = ANALYSIS_RA
   return out;
 }
 
+export interface LipTrillOptions {
+  /** lip flutter rate in Hz; real trills sit around 18–32 */
+  rateHz?: number;
+  /** amplitude left while the lips are sealed, as a fraction of open (0 = full occlusion) */
+  closedLevel?: number;
+  /** open fraction of each flutter cycle */
+  duty?: number;
+  /** noise burst at each lip opening, relative to the voice */
+  burst?: number;
+  /** breath noise riding the airflow, relative to the voice */
+  breath?: number;
+  /** 0 = unvoiced "raspberry": the lips flutter but the vocal folds don't */
+  voicing?: number;
+  amplitude?: number;
+  seed?: number;
+}
+
+/**
+ * A lip trill: a steady voice whose loudness the lips chop 18–32 times a
+ * second, with a puff of noise at each opening. Each flutter cycle's rate is
+ * jittered ±12%, as real lips never flap like a metronome. One analysis
+ * window (46ms) holds about one flutter cycle, which is what makes this hard
+ * for a period detector: the loudness swing inside the window, not the pitch,
+ * is what changes.
+ */
+export function lipTrill(freq: number, sampleCount: number, sampleRate = ANALYSIS_RATE, opts: LipTrillOptions = {}): Float32Array {
+  const {
+    rateHz = 25,
+    closedLevel = 0.15,
+    duty = 0.55,
+    burst = 0.3,
+    breath = 0.1,
+    voicing = 1,
+    amplitude = 0.2,
+    seed = 3,
+  } = opts;
+  const out = new Float32Array(sampleCount);
+  const burstNoise = seededNoise(sampleCount, seed);
+  const flowNoise = seededNoise(sampleCount, seed + 100);
+  let phase = 0;
+  let flutter = 0;
+  let rate = rateHz;
+  let sinceOpen = Number.MAX_SAFE_INTEGER;
+  for (let i = 0; i < sampleCount; i++) {
+    phase += (2 * Math.PI * freq) / sampleRate;
+    const before = flutter;
+    flutter += rate / sampleRate;
+    if (Math.floor(flutter) !== Math.floor(before)) {
+      rate = rateHz * (1 + 0.12 * flowNoise[i]);
+      sinceOpen = 0;
+    }
+    sinceOpen++;
+    const c = flutter % 1;
+    const env = c < duty ? closedLevel + (1 - closedLevel) * Math.sin((Math.PI * c) / duty) : closedLevel;
+    let voice = 0;
+    for (let h = 1; h <= 8; h++) voice += Math.pow(0.6, h - 1) * Math.sin(phase * h);
+    const puff = Math.exp(-sinceOpen / (0.004 * sampleRate));
+    out[i] = amplitude * (voicing * env * voice + burst * puff * burstNoise[i] + breath * env * flowNoise[i]);
+  }
+  return out;
+}
+
+/** a breathy trill with the lips nearly sealed between flutters — the hardest realistic case */
+export const BREATHY_TRILL: LipTrillOptions = { rateHz: 28, closedLevel: 0.03, duty: 0.45, burst: 0.6, breath: 0.25 };
+
 /** Broadband noise only — the whisper / unvoiced-consonant case (no f0 exists). */
 export function whisper(sampleCount: number, amplitude = 0.15, seed = 11): Float32Array {
   const raw = seededNoise(sampleCount, seed);

@@ -252,19 +252,27 @@ test('a case produces the same readings on every run', () => {
  * Agreement with the shipping pipeline                                *
  * ------------------------------------------------------------------ */
 
-test('the benchmark framing matches the framing pitchEngine actually uses', () => {
-  // The engine's constants are module-private, so SHIPPING_CONFIG restates
-  // them. If this fails, the benchmark has been measuring a pipeline the app no
-  // longer runs — update SHIPPING_CONFIG and re-record the baseline.
-  const source = readFileSync(join(HERE, '..', 'lib', 'pitchEngine.ts'), 'utf8');
-  const engine = enginePipelineConstants(source);
+test('the benchmark framing matches the framing the app actually uses', () => {
+  // The capture side (rate, callback size) is set in pitchEngine.ts; the
+  // analysis side (decimation, window) in the native core it hands audio to.
+  // SHIPPING_CONFIG restates both. If this fails, the benchmark has been
+  // measuring a pipeline the app no longer runs — update SHIPPING_CONFIG and
+  // re-record the baseline.
+  const engine = enginePipelineConstants(readFileSync(join(HERE, '..', 'lib', 'pitchEngine.ts'), 'utf8'));
+  const header = readFileSync(join(HERE, '..', '..', '..', '..', 'modules', 'pitch-native', 'ios', 'pitch_core.h'), 'utf8');
+  const define = (name: string) => {
+    const m = new RegExp(`#define\\s+${name}\\s+(\\d+)`).exec(header);
+    return m ? Number(m[1]) : null;
+  };
+  const decimate = define('PC_DECIMATE');
+  const window = define('PC_WINDOW');
 
   assert.equal(engine.sampleRate, SHIPPING_CONFIG.captureRateHz, 'capture rate');
-  assert.equal(engine.decimate, SHIPPING_CONFIG.decimation, 'decimation factor');
-  assert.equal(engine.window, SHIPPING_CONFIG.windowSamples, 'analysis window');
-  assert.ok(engine.sampleRate !== null && engine.decimate !== null && engine.hop !== null);
-  assert.equal(engine.sampleRate / engine.decimate, SHIPPING_CONFIG.analysisRateHz, 'analysis rate');
-  assert.equal(engine.hop / engine.decimate, SHIPPING_CONFIG.hopSamples, 'hop, in decimated samples');
+  assert.equal(decimate, SHIPPING_CONFIG.decimation, 'decimation factor');
+  assert.equal(window, SHIPPING_CONFIG.windowSamples, 'analysis window');
+  assert.ok(engine.sampleRate !== null && decimate !== null && engine.hop !== null);
+  assert.equal(engine.sampleRate / decimate, SHIPPING_CONFIG.analysisRateHz, 'analysis rate');
+  assert.equal(engine.hop / decimate, SHIPPING_CONFIG.hopSamples, 'hop, in decimated samples');
 });
 
 test('enginePipelineConstants reports absence rather than guessing', () => {

@@ -58,5 +58,17 @@ export const session: PtLocaleShape<typeof en> = {
     unlockTitle: 'Desbloqueie todos os exercícios',
     unlockBody: 'Tenha acesso ilimitado a tudo o que precisa para melhorar a sua voz',
     seeProgress: 'Ver o meu progresso',
+    share: 'Partilhar o meu progresso',
+    shareAction: 'Partilhar',
+    shareTagline: 'A aprender a cantar afinado, um dia de cada vez.',
+    shareFailed: 'De momento não é possível partilhar',
+  },
+  firstDay: {
+    leaveTitle: 'Tem a certeza?',
+    leaveMessage_one: 'Falta apenas {{count}} passo para detetar o seu nível e criar o seu plano semanal.',
+    leaveMessage_many: 'Faltam apenas {{count}} passos para detetar o seu nível e criar o seu plano semanal.',
+    leaveMessage_other: 'Faltam apenas {{count}} passos para detetar o seu nível e criar o seu plano semanal.',
+    keepGoing: 'Continue',
+    leave: 'Sair',
   },
 };

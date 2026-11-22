@@ -47,4 +47,8 @@ export const home = {
     finishMelody: 'Hear a melody and sing the last note',
     echoInterval: 'Hear an interval and echo it back',
   },
+  firstDay: {
+    title: 'Your first practice',
+    subtitle: 'Finish it to build your weekly plan',
+  },
 } as const;

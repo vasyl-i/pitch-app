@@ -4,14 +4,13 @@
  */
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { offeredIn } from '@/entities/exercise';
-import { CATALOG, DEFAULT_PREFERENCES, usePreferencesStore, type LearningPreferences } from '@/features/learning';
+import { CATALOG, DEFAULT_PREFERENCES, usePreferencesStore } from '@/features/learning';
 import { AppText, BackButton, ChipGroup, Screen, ScreenHeader, type ChipOption } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { ExerciseToggleList } from './ExerciseToggleList';
 
-const MINUTES = [5, 10, 15, 20, 30] as LearningPreferences['dailyMinutes'][];
 const EAR_ACTIVITIES = CATALOG.filter((a) => a.kind === 'ear');
 const MELODY_ACTIVITIES = CATALOG.filter((a) => a.kind === 'melody');
 
@@ -28,7 +27,6 @@ export function ExerciseSettingsScreen({ navigation }: RootScreenProps<'Exercise
     { value: 0.5, label: t('profile.exerciseSettingsScreen.balanced') },
     { value: 0.8, label: t('profile.exerciseSettingsScreen.moreMelodies') },
   ];
-  const minuteOptions = MINUTES.map((m) => ({ value: m, label: t('common.minutesShort', { count: m }) }));
 
   const toggle = (id: string) => {
     const next = new Set(disabled);
@@ -44,7 +42,6 @@ export function ExerciseSettingsScreen({ navigation }: RootScreenProps<'Exercise
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <ScreenHeader title={t('profile.exerciseSettings')} subtitle={t('profile.exerciseSettingsScreen.subtitle')} large />
 
-        <ChipGroup title={t('profile.prefs.dailyTime')} options={minuteOptions} selected={[prefs.dailyMinutes]} onSelect={(v) => setPreferences({ dailyMinutes: v })} />
         <ChipGroup
           title={t('profile.exerciseSettingsScreen.balance')}
           options={balanceOptions}

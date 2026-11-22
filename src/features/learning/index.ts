@@ -32,7 +32,7 @@ export { ALL_SKILLS, GOAL_LABELS, IMPROVEMENT_GOAL_LABELS, SKILL_LABELS, SLOT_LA
 
 export { useLearningStore, emptySkills } from './model/learningStore';
 export { usePreferencesStore, DEFAULT_PREFERENCES, GENRE_OPTIONS, GENRE_LABELS } from './model/preferencesStore';
-export { useLessonSessionStore, nextGuidedStep, guidedStepTitle } from './model/lessonSessionStore';
+export { useLessonSessionStore, nextGuidedStep, guidedStepTitle, lessonStartedOn } from './model/lessonSessionStore';
 export type { GuidedStep, PartialProgress } from './model/lessonSessionStore';
 
 export { startLearningTracker } from './lib/tracker';
@@ -46,7 +46,7 @@ export type { MasteryHistory } from './lib/masteryHistory';
 export { chooseWeeklyFocus, buildWeeklyReview, weekKeyOf, FOCUS_TITLES } from './lib/weekly';
 export type { WeeklyReviewInput } from './lib/weekly';
 export { dueReviews, REVIEW_INTERVALS_DAYS } from './lib/spacedRepetition';
-export { CATALOG, FREE_CATALOG, catalogForTier, activityById } from './lib/catalog';
+export { CATALOG, FREE_CATALOG, catalogForTier, activityById, recordedExerciseTitle, sessionSeconds } from './lib/catalog';
 export { generateFixedLesson } from './lib/fixedProgression';
 export { fitLessonToBudget } from './lib/budget';
 export type { FixedLessonInput } from './lib/fixedProgression';
@@ -70,10 +70,26 @@ export {
 export type { JourneyArea, JourneyMilestone, MilestoneState } from './lib/journey';
 export { GOAL_SKILLS } from './lib/skillMap';
 export {
+  FIRST_DAY_ENTRIES,
+  FIRST_DAY_EXERCISES,
+  HEADLINER_SCORE,
+  LEVEL_DAILY_MINUTES,
+  LEVEL_EXPERIENCE,
+  RISING_STAR_SCORE,
+  SINGING_LEVELS,
+  firstDayScore,
+  levelForScore,
+} from './lib/level';
+export type { LevelChoice, SingingLevel } from './lib/level';
+export { useLevelStore, currentLevel, currentPlanFit, detectingLevel, firstDayActiveOn } from './model/levelStore';
+export type { FirstDayState } from './model/levelStore';
+export {
   MIN_DAILY_MINUTES,
+  PLAN_TIMING_VERSION,
   WEEKDAY_LABELS,
-  dayTotalMinutes,
   canRemoveExercise,
+  fitWeeklyDay,
+  lessonFromWeeklyPlan,
   resolveEntries,
   jsDateToWeekdayIndex,
   generateDefaultWeeklyPlan,
@@ -81,4 +97,10 @@ export {
   planHasPremiumActivity,
   planRepeatsEveryDay,
   planPredatesFreeCatalogExpansion,
+  catalogFingerprint,
+  mergeRebuiltPlan,
+  availableActivityKeys,
+  withEditedDay,
+  dayIsCustom,
 } from './lib/weeklyPlan';
+export type { PlanFit } from './lib/weeklyPlan';

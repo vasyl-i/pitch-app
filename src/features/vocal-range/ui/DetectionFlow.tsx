@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Button } from '@/shared/ui';
+import { AppText, Button, FlowHeading } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { translatedRecord, useTranslation } from '@/shared/i18n';
 import { ConfidenceMeter, ScrollingPitchCanvas, usePitchTrail } from '@/features/pitch-visualization';
@@ -28,10 +28,9 @@ const INSTRUCTION = translatedRecord<RangeDirection>({
  * component; only the thin screen wrappers around it differ in what they do
  * with a captured result.
  */
-export function DetectionFlow({ direction, onCaptured, onBack }: {
+export function DetectionFlow({ direction, onCaptured }: {
   direction: RangeDirection;
   onCaptured: (result: DetectionResult) => void;
-  onBack: () => void;
 }) {
   const { t } = useTranslation();
   const detection = useGuidedRangeDetection(direction);
@@ -50,14 +49,10 @@ export function DetectionFlow({ direction, onCaptured, onBack }: {
     push(currentMidi);
   }, [currentMidi, push]);
 
+  const captured = bestMidi !== null;
   return (
     <View style={styles.fill}>
-      <AppText variant="headline" center gradient style={styles.title}>
-        {TITLE[direction]}
-      </AppText>
-      <AppText variant="label" center gradient style={styles.instruction}>
-        {INSTRUCTION[direction]}
-      </AppText>
+      <FlowHeading title={TITLE[direction]} subtitle={INSTRUCTION[direction]} />
 
       {status === 'error' ? (
         <View style={styles.center}>
@@ -70,7 +65,8 @@ export function DetectionFlow({ direction, onCaptured, onBack }: {
         <>
           <CapturedNote midi={bestMidi} />
 
-          <View style={[styles.canvas, bestMidi !== null ? styles.canvasAfterCapture : styles.canvasBeforeCapture]}>
+          {/* takes whatever height is left, so the screen fits any phone without scrolling */}
+          <View style={styles.canvas}>
             <ScrollingPitchCanvas
               trail={trail}
               liveMidi={currentMidi}
@@ -84,30 +80,35 @@ export function DetectionFlow({ direction, onCaptured, onBack }: {
             <ConfidenceMeter confidence={liveConfidence} />
           </View>
 
-          {bestMidi !== null && bestConfidence < LOW_CONFIDENCE_THRESHOLD && (
-            <AppText variant="caption" color={palette.warning} center style={styles.lowConfidence}>
-              {t('vocalRange.detect.lowConfidence')}
-            </AppText>
-          )}
+          {/* the warning's line is always laid out, so it never pushes the buttons down */}
+          <AppText
+            variant="caption"
+            color={palette.warning}
+            center
+            numberOfLines={2}
+            style={[styles.lowConfidence, !(captured && bestConfidence < LOW_CONFIDENCE_THRESHOLD) && styles.invisible]}
+          >
+            {t('vocalRange.detect.lowConfidence')}
+          </AppText>
 
-          <View style={styles.fill} />
-
+          {/* both buttons are always there: Continue waits for a note, Try again appears with it */}
           <View style={styles.actions}>
-            {bestMidi !== null ? (
-              <>
-                <Button
-                  title={t('common.tryAgain')}
-                  variant="transparent"
-                  onPress={() => {
-                    retry();
-                    resetTrail();
-                  }}
-                />
-                <Button title={t('common.continue')} onPress={() => onCaptured({ midi: bestMidi, confidence: bestConfidence })} />
-              </>
-            ) : (
-              <Button title={t('common.back')} variant="ghost" onPress={onBack} />
-            )}
+            <View style={!captured && styles.invisible} pointerEvents={captured ? 'auto' : 'none'}>
+              <Button
+                title={t('common.tryAgain')}
+                variant="transparent"
+                disabled={!captured}
+                onPress={() => {
+                  retry();
+                  resetTrail();
+                }}
+              />
+            </View>
+            <Button
+              title={t('common.continue')}
+              disabled={!captured}
+              onPress={() => bestMidi !== null && onCaptured({ midi: bestMidi, confidence: bestConfidence })}
+            />
           </View>
         </>
       )}
@@ -130,16 +131,13 @@ function CapturedNote({ midi }: { midi: number | null }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  title: { paddingTop: 10 },
-  instruction: { marginTop: spacing.lg, paddingHorizontal: spacing.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   retry: { marginTop: spacing.lg, alignSelf: 'stretch' },
-  captured: { alignItems: 'center', marginTop: 48, marginBottom: spacing.lg },
+  captured: { alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
   capturedNote: { marginTop: 2 },
-  canvas: { height: 180 },
-  canvasAfterCapture: { marginTop: spacing.md },
-  canvasBeforeCapture: { marginTop: spacing.xl },
-  meter: { marginTop: spacing.xxl * 2 },
-  lowConfidence: { marginTop: spacing.sm },
-  actions: { gap: spacing.md, marginTop: spacing.md },
+  canvas: { flex: 1, minHeight: 96, maxHeight: 240 },
+  meter: { marginTop: spacing.lg },
+  lowConfidence: { marginTop: spacing.sm, minHeight: 32 },
+  invisible: { opacity: 0 },
+  actions: { gap: spacing.md, marginTop: 'auto', paddingTop: spacing.sm },
 });

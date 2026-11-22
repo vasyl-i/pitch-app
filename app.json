@@ -2,7 +2,7 @@
   "expo": {
     "name": "PitchGym",
     "slug": "pitchgym",
-    "version": "1.3.9",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -22,7 +22,9 @@
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationCategoryType": "public.app-category.music",
         "CFBundleDisplayName": "PitchGym",
-        "CFBundleAllowMixedLocalizations": true
+        "CFBundleAllowMixedLocalizations": true,
+        "NSPhotoLibraryUsageDescription": "PitchGym uses your photo library only to share or save images of your progress that you choose to share.",
+        "NSPhotoLibraryAddUsageDescription": "PitchGym saves images of your progress to your photo library when you choose to share them."
       }
     },
     "android": {
@@ -99,6 +101,9 @@
       [
         "expo-build-properties",
         {
+          "ios": {
+            "enableSceneSupport": true
+          },
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
@@ -115,12 +120,33 @@
             "pt-PT"
           ]
         }
+      ],
+      "expo-sharing",
+      [
+        "react-native-share",
+        {
+          "ios": [
+            "instagram",
+            "instagram-stories",
+            "facebook-stories",
+            "fb",
+            "whatsapp",
+            "tg"
+          ],
+          "android": [
+            "com.instagram.android",
+            "com.facebook.katana",
+            "com.whatsapp",
+            "org.telegram.messenger"
+          ]
+        }
       ]
     ],
     "extra": {
       "eas": {
         "projectId": "8f6ed2ac-0df9-4205-bb4b-91610b1ece8e"
-      }
+      },
+      "metaAppId": ""
     },
     "owner": "i_vasyl",
     "locales": {

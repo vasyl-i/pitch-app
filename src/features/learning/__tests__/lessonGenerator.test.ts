@@ -84,3 +84,14 @@ test('heavy practice today turns the challenge slot into recovery', () => {
   const recovery = challengeOf(fatigued);
   assert.ok(recovery && recovery.activity.challenge <= 0.3, 'fatigued challenge slot should be gentle');
 });
+
+test('a lesson opens with a vocal warm-up and closes with a cool-down, and neither is core work', () => {
+  for (const dayKey of ['2026-07-19', '2026-07-20', '2026-07-21']) {
+    const { steps } = generateDailyLesson(input({ dayKey }));
+    assert.equal(steps[0].activity.role, 'warmup', `${dayKey} opens with ${steps[0].activity.id}`);
+    assert.equal(steps[steps.length - 1].activity.role, 'cooldown', `${dayKey} ends with ${steps[steps.length - 1].activity.id}`);
+    for (const step of steps.slice(1, -1)) {
+      assert.ok(step.activity.role !== 'warmup' && step.activity.role !== 'cooldown', `${dayKey} ${step.slot} is ${step.activity.id}`);
+    }
+  }
+});

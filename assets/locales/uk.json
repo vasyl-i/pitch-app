@@ -1,7 +1,9 @@
 {
   "ios": {
     "CFBundleDisplayName": "PitchGym",
-    "NSMicrophoneUsageDescription": "PitchGym слухає, як ви співаєте, щоб показати, яку ноту ви берете. Аудіо ніколи не залишає ваш пристрій."
+    "NSMicrophoneUsageDescription": "PitchGym слухає, як ви співаєте, щоб показати, яку ноту ви берете. Аудіо ніколи не залишає ваш пристрій.",
+    "NSPhotoLibraryUsageDescription": "PitchGym використовує вашу медіатеку лише для того, щоб поширити або зберегти зображення вашого прогресу, якими ви вирішили поділитися.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym зберігає зображення вашого прогресу у вашу медіатеку, коли ви вирішуєте ними поділитися."
   },
   "android": {
     "app_name": "PitchGym"

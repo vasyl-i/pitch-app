@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { SHIPPING_CONFIG } from '../benchmark/detectors';
-import { decimate, decimateChunked, extractFirBlock, normalizeSource } from '../benchmark/decimate';
+import { decimate, decimateChunked, ENGINE_FIR_TAPS } from '../benchmark/decimate';
 import { decodeWav, encodeWav } from '../benchmark/wav';
 import {
   TRANSITION_SPREAD_CENTS,
@@ -62,16 +62,17 @@ test('a malformed file is refused, not silently read as silence', () => {
  * Decimation                                                          *
  * ------------------------------------------------------------------ */
 
-test('the decimation replica still matches pitchEngine character for character', () => {
-  // If this fails, the engine's filter changed and every real-corpus number
-  // was produced by a filter the app no longer uses. Copy the new block into
-  // benchmark/decimate.ts and re-record the baselines.
-  const engine = extractFirBlock(readFileSync(join(HERE, '..', 'lib', 'pitchEngine.ts'), 'utf8'));
-  const replica = extractFirBlock(readFileSync(join(HERE, '..', 'benchmark', 'decimate.ts'), 'utf8'));
+test('the decimation replica still matches the native filter tap for tap', () => {
+  // If this fails, the app's filter (pitch_core.c) changed and every
+  // real-corpus number was produced by a filter the app no longer uses.
+  // Update benchmark/decimate.ts to match and re-record the baselines.
+  const core = readFileSync(join(HERE, '..', '..', '..', '..', 'modules', 'pitch-native', 'ios', 'pitch_core.c'), 'utf8');
+  const block = /FIR_TAPS\[PC_N_TAPS\]\s*=\s*\{([^}]*)\}/.exec(core);
+  assert.ok(block, 'could not find FIR_TAPS in pitch_core.c');
+  const native = block[1].split(',').map((v) => v.trim().replace(/f$/, '')).filter(Boolean).map(Number);
 
-  assert.ok(engine !== null, 'could not find FIR_TAPS in pitchEngine.ts');
-  assert.ok(replica !== null, 'could not find FIR_TAPS in decimate.ts');
-  assert.equal(normalizeSource(replica), normalizeSource(engine));
+  assert.equal(native.length, ENGINE_FIR_TAPS.length, 'tap count');
+  native.forEach((tap, i) => assert.ok(Math.abs(tap - ENGINE_FIR_TAPS[i]) < 1e-7, `tap ${i}: native ${tap}, replica ${ENGINE_FIR_TAPS[i]}`));
 });
 
 test('offline decimation equals the engine’s chunked callback path', () => {

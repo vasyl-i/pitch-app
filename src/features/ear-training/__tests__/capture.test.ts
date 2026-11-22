@@ -45,9 +45,10 @@ test('the frame log holds raw detector pitch, unfiltered', () => {
   }
 });
 
-test('a single-frame outlier reaches the log unmodified', () => {
-  // The old median-of-3 would have removed this. Scoring is entitled to see it:
-  // robustness belongs in the scorer's aggregate, not in a pre-filter.
+test('a single-frame octave blip is dropped, and the singing around it logged raw', () => {
+  // The jump guard drops a jump the next frames don't confirm — it decides
+  // which frames are a voice, never what pitch they carry (no median, no
+  // smoothing), so everything it lets through is the detector's own value.
   const capture = createSingCapture();
   warmUp(capture);
   capture.begin();
@@ -58,8 +59,8 @@ test('a single-frame outlier reaches the log unmodified', () => {
   capture.push(frame(440));
 
   const logged = capture.frames.map((f) => f.midi);
-  assert.equal(logged.length, 4);
-  assert.ok(Math.abs(logged[2] - freqToMidi(880)) < 1e-9, 'the outlier is preserved, not smoothed away');
+  assert.equal(logged.length, 3, 'the blip is not logged');
+  assert.ok(logged.every((m) => Math.abs(m - freqToMidi(440)) < 1e-9), 'the frames around it are raw, unaltered');
 });
 
 test('the live note name is stabilized while live.midi stays raw', () => {
@@ -74,11 +75,11 @@ test('the live note name is stabilized while live.midi stays raw', () => {
 
   const rawMidi = freqToMidi(boundaryHz);
   assert.ok(Math.abs(capture.live.midi! - rawMidi) < 1e-9, 'live.midi is the raw pitch');
-  assert.equal(capture.live.note, midiToName(69), 'the displayed name holds on A4 inside the hysteresis band');
+  assert.equal(capture.live.note, midiToName(69, 'ascii'), 'the displayed name holds on A4 inside the hysteresis band');
 
   // push clearly past it and the name follows
   capture.push(frame(440 * Math.pow(2, 0.9 / 12)));
-  assert.equal(capture.live.note, midiToName(70));
+  assert.equal(capture.live.note, midiToName(70, 'ascii'));
 });
 
 test('segmentation reports the raw sung pitch, not a display value', () => {

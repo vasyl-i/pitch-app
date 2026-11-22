@@ -29,10 +29,23 @@ export const onboarding: PtLocaleShape<typeof en> = {
   goals: {
     title: 'O que gostaria\nde melhorar?',
     subtitle: 'Escolha todas as opções que se aplicam',
+    singInTuneDetail: 'Mantenha a afinação enquanto canta canções.',
+    hitNotesDetail: 'Ouça as notas e os intervalos com mais clareza.',
+    feelConfidentDetail: 'Confie na sua voz e cante com mais liberdade.',
   },
-  rhythm: {
-    title: 'Defina o seu ritmo\nde prática',
-    subtitle: 'Até 5 minutos podem aproximá-lo\nde uma melhor afinação.',
+  level: {
+    title: 'Quanta experiência tem a cantar?',
+    subtitle: 'Escolha a opção que melhor o descreve, e preparamos os exercícios mais eficazes para si.',
+    newbieTitle: 'Sou principiante no canto',
+    newbieDetail: 'Estou só a começar.',
+    risingStarTitle: 'Canto há algum tempo',
+    risingStarDetail: 'Conheço o básico e tenho alguma experiência.',
+    headlinerTitle: 'Sou um cantor experiente',
+    headlinerDetail: 'Canto há muitos anos.',
+    unsureTitle: 'Não tenho a certeza',
+    unsureDetail: 'Faça um treino rápido e descubra!',
+    startFirst: 'Comece o seu primeiro exercício',
+    updateNote: 'Adicionámos novos exercícios! Diga-nos o seu nível e criamos um plano novo com eles.',
   },
   reminder: {
     title: 'Lembrete diário',

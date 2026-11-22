@@ -23,11 +23,13 @@ export function useRunActions({ navigation, guided, lastRound, restart, nextRoun
   const done = { title: t('common.done'), onPress: navigation.goBack };
   const singItAgain = { title: t('staff.singItAgain'), onPress: restart };
 
+  // the header's ×: a lesson goes home, the library goes back to where it came from
+  const close = guided ? backHome.onPress : done.onPress;
   const summary = !lastRound
-    ? { primary: { title: t('staff.nextRound'), onPress: nextRound }, secondary: singItAgain, tertiary: guided ? backHome : done }
+    ? { primary: { title: t('staff.nextRound'), onPress: nextRound }, secondary: singItAgain, onClose: close }
     : guided
-      ? { primary: { title: t('session.ear.continue'), onPress: () => advanceAfterStep(navigation) }, secondary: singItAgain, tertiary: backHome }
-      : { primary: { title: t('staff.singAgain'), onPress: restart }, secondary: done, tertiary: undefined };
+      ? { primary: { title: t('session.ear.continue'), onPress: () => advanceAfterStep(navigation) }, secondary: singItAgain, onClose: close }
+      : { primary: { title: t('staff.singAgain'), onPress: restart }, secondary: done, onClose: close };
 
   const noInputExits = guided
     ? [

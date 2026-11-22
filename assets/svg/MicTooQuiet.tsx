@@ -123,7 +123,7 @@ export function MicTooQuiet({ size = 118 }: { size?: number }) {
       <AnimatedG style={bigZStyle}>
         <Path
           d="M82.3162 29.9834H94.1162L82.3162 42.9634H94.1162"
-          stroke="#EEFF88"
+          stroke="#F3FFA7"
           strokeWidth={4.72}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -134,7 +134,7 @@ export function MicTooQuiet({ size = 118 }: { size?: number }) {
       <AnimatedG style={smallZStyle}>
         <Path
           d="M95.2962 12.2836H102.966L95.2962 21.1336H102.966"
-          stroke="#EEFF88"
+          stroke="#F3FFA7"
           strokeWidth={3.54}
           strokeLinecap="round"
           strokeLinejoin="round"

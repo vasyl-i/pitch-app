@@ -9,6 +9,9 @@ import { spacing } from '@/shared/theme';
 import { useFloatingTabBarClearance } from '@/app/navigation/FloatingTabBar';
 import type { HomeScreenProps } from '@/app/navigation/types';
 import { continuePractice } from '../session/lessonFlow';
+import { useFinishFirstDay } from '../session/firstDay';
+import { useLevelStore } from '@/features/learning';
+import { FirstDayBanner } from './ui/FirstDayBanner';
 import { VocalMonitorBanner } from './ui/VocalMonitorBanner';
 import { ProgressSection } from './ui/ProgressSection';
 import { TodayExerciseList } from './ui/TodayExerciseList';
@@ -23,6 +26,8 @@ export function TodayScreen({ navigation }: HomeScreenProps<'Today'>) {
   const { steps, completedSlots, planReady, overall, todayStats, doneCount, allDone } = useTodayOverview();
   const onStepPress = useStepPress(completedSlots, navigation);
   const onHeadingTap = useDevMenuTap(navigation);
+  const firstDayPending = useLevelStore((s) => s.firstDay?.status === 'pending');
+  useFinishFirstDay(doneCount);
 
   return (
     <Screen noHorizontalPadding noBottomPadding>
@@ -44,6 +49,7 @@ export function TodayScreen({ navigation }: HomeScreenProps<'Today'>) {
         </Animated.View>
 
         <View style={styles.plan}>
+          {firstDayPending && <FirstDayBanner style={styles.firstDay} />}
           <TodayExerciseList
             steps={steps}
             completedSlots={completedSlots}
@@ -65,4 +71,5 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg },
   banner: { marginTop: spacing.lg },
   plan: { marginTop: spacing.xl },
+  firstDay: { marginBottom: spacing.lg },
 });

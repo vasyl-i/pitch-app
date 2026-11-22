@@ -45,7 +45,7 @@ export function useSingHub() {
       .filter((n) => n.count >= 5 && Math.abs(n.avgCents) >= 20)
       .sort((a, b) => Math.abs(b.avgCents) - Math.abs(a.avgCents))[0];
     if (!strongest) return undefined;
-    const params = { note: strongest.name, cents: Math.round(Math.abs(strongest.avgCents)) };
+    const params = { note: strongest.name };
     return strongest.avgCents > 0 ? t('sing.hub.coachTeaserSharp', params) : t('sing.hub.coachTeaserFlat', params);
   }, [sessions, t]);
 

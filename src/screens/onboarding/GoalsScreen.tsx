@@ -1,23 +1,35 @@
 /**
- * Onboarding step 2: pick which areas the user wants to improve.
- * Multi-select, skip-able. Choices influence daily/weekly exercise mix
- * via `improvementGoals` in learning preferences.
+ * Onboarding: pick which areas the user wants to improve.
+ * Multi-select, skip-able. Choices weight the weekly plan toward the skills
+ * they train (see `planVariedWeek`) and set the lesson generator's primary goal.
  */
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState, type ComponentType } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { SvgProps } from 'react-native-svg';
 import { IMPROVEMENT_GOAL_LABELS, type ImprovementGoal, usePreferencesStore } from '@/features/learning';
 import { useProfileStore } from '@/entities/profile';
-import { AppText, Button, ProgressCircle, Screen } from '@/shared/ui';
-import { palette, radii, spacing } from '@/shared/theme';
-import { useTranslation } from '@/shared/i18n';
+import { AppText, Button, FlowHeading, FlowScreen } from '@/shared/ui';
+import { palette, spacing } from '@/shared/theme';
+import { translatedRecord, useTranslation } from '@/shared/i18n';
+import { track } from '@/shared/lib/analytics';
 import type { OnboardingScreenProps } from '@/app/navigation/types';
+import OneNoteGradient from '../../../assets/svg/expreience-icons/OneNoteGradient';
+import HeadphonesGradient from '../../../assets/svg/expreience-icons/HeadphonesGradient';
+import MicGradient from '../../../assets/svg/expreience-icons/MicGradient';
+import { OptionRow } from './ui/OptionRow';
+import { onboardingProgress } from './steps';
 
-const GOAL_OPTIONS: { id: ImprovementGoal; icon: ImageSourcePropType }[] = [
-  { id: 'sing-in-tune', icon: require('../../../assets/onboarding/tune.png') },
-  { id: 'hit-notes', icon: require('../../../assets/onboarding/note.png') },
-  { id: 'feel-confident', icon: require('../../../assets/onboarding/perfomance.png') },
+const GOAL_OPTIONS: { id: ImprovementGoal; Icon: ComponentType<SvgProps> }[] = [
+  { id: 'sing-in-tune', Icon: OneNoteGradient },
+  { id: 'hit-notes', Icon: HeadphonesGradient },
+  { id: 'feel-confident', Icon: MicGradient },
 ];
+
+const GOAL_DETAILS = translatedRecord<ImprovementGoal>({
+  'sing-in-tune': 'onboarding.goals.singInTuneDetail',
+  'hit-notes': 'onboarding.goals.hitNotesDetail',
+  'feel-confident': 'onboarding.goals.feelConfidentDetail',
+});
 
 /** Map onboarding improvement goals to the primary learning goal for the lesson generator. */
 function derivePrimaryGoal(goals: ImprovementGoal[]): 'sing-in-tune' | 'train-ear' | 'vocal-control' {
@@ -28,7 +40,6 @@ function derivePrimaryGoal(goals: ImprovementGoal[]): 'sing-in-tune' | 'train-ea
 
 export function GoalsScreen({ navigation }: OnboardingScreenProps<'Goals'>) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const setPreferences = usePreferencesStore((s) => s.setPreferences);
   const advanceOnboarding = useProfileStore((s) => s.advanceOnboarding);
   const [selected, setSelected] = useState<ImprovementGoal[]>([]);
@@ -37,65 +48,39 @@ export function GoalsScreen({ navigation }: OnboardingScreenProps<'Goals'>) {
   const next = (save: boolean) => {
     if (save && selected.length > 0) setPreferences({ improvementGoals: selected, primaryGoal: derivePrimaryGoal(selected) });
     advanceOnboarding('goals-complete');
-    navigation.navigate('RangeStart');
+    track('onboarding_step', { step: 'goals', goals_chosen: save ? selected.length : 0 });
+    navigation.navigate('Reminder');
   };
 
   return (
-    <Screen noBottomPadding>
-      <View style={[styles.root, { paddingBottom: insets.bottom + spacing.lg }]}>
-        <View />
-        <View>
-          <AppText variant="headline" center>
-            {t('onboarding.goals.title')}
-          </AppText>
-          <AppText variant="body" color={palette.textPrimary} center style={styles.subtitle}>
-            {t('onboarding.goals.subtitle')}
-          </AppText>
-          <View style={styles.options}>
-            {GOAL_OPTIONS.map((opt) => (
-              <GoalOption key={opt.id} icon={opt.icon} label={IMPROVEMENT_GOAL_LABELS[opt.id]} selected={selected.includes(opt.id)} onPress={() => toggle(opt.id)} />
-            ))}
-          </View>
-        </View>
-        <View>
-          <Pressable onPress={() => next(false)} style={styles.skip}>
-            <AppText variant="body" color={palette.textPrimary}>
-              {t('common.skip')}
-            </AppText>
-          </Pressable>
-          <Button title={t('common.continue')} onPress={() => next(true)} disabled={selected.length === 0} />
-        </View>
+    <FlowScreen onBack={navigation.goBack} progress={onboardingProgress('Goals')}>
+      <FlowHeading title={t('onboarding.goals.title')} subtitle={t('onboarding.goals.subtitle')} />
+      <View style={styles.options}>
+        {GOAL_OPTIONS.map(({ id, Icon }) => (
+          <OptionRow
+            key={id}
+            Icon={Icon}
+            title={IMPROVEMENT_GOAL_LABELS[id]}
+            subtitle={GOAL_DETAILS[id]}
+            selected={selected.includes(id)}
+            multi
+            onPress={() => toggle(id)}
+          />
+        ))}
       </View>
-    </Screen>
-  );
-}
-
-function GoalOption({ icon, label, selected, onPress }: { icon: ImageSourcePropType; label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={styles.option}>
-      <Image source={icon} style={styles.icon} resizeMode="contain" />
-      <AppText variant="body" weight="medium" color={palette.textPrimary} style={styles.label}>
-        {label}
-      </AppText>
-      {selected && <ProgressCircle totalRounds={1} completedRounds={1} done size={16} strokeWidth={0.5} />}
-    </Pressable>
+      <View style={styles.fill} />
+      <Pressable onPress={() => next(false)} style={styles.skip}>
+        <AppText variant="body" color={palette.textPrimary}>
+          {t('common.skip')}
+        </AppText>
+      </Pressable>
+      <Button title={t('common.continue')} onPress={() => next(true)} disabled={selected.length === 0} />
+    </FlowScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'space-between' },
-  subtitle: { marginTop: spacing.sm },
   options: { marginTop: spacing.xxl, gap: spacing.md },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: spacing.xl,
-    gap: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: palette.surface,
-  },
-  icon: { width: 52, height: 52 },
-  label: { flex: 1 },
-  skip: { alignSelf: 'center', marginBottom: spacing.md },
+  fill: { flex: 1, minHeight: spacing.xl },
+  skip: { alignSelf: 'center', padding: spacing.sm, marginBottom: spacing.md },
 });

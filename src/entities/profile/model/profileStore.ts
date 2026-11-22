@@ -16,7 +16,7 @@ import { mmkvStorage } from '@/shared/lib/storage';
 import type { PitchRange } from '@/shared/lib/music';
 import { deriveComfortRange } from '../lib/comfort';
 
-export type OnboardingStep = 'not-started' | 'range-complete' | 'goals-complete' | 'complete';
+export type OnboardingStep = 'not-started' | 'range-complete' | 'goals-complete' | 'reminder-complete' | 'complete';
 
 /** A user-initiated, non-persistent-feeling narrowing for an off day. */
 export interface TemporaryAdjustment {

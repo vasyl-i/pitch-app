@@ -4,12 +4,33 @@
  * All functions are side-effect-free — they take data and return data.
  * The UI and stores compose them; nothing here touches React or Zustand.
  */
-import { capacitySeconds } from './budget';
-import { formatDate } from '@/shared/i18n';
-import { activityById, catalogForTier } from './catalog';
-import type { Activity, DailyMinutes, WeekdayIndex, WeeklyExerciseEntry, WeeklyPlan } from '../model/types';
+import { capacitySeconds, fitLessonToBudget, maxReps } from './budget';
+import { formatDate, t } from '@/shared/i18n';
+import type { PitchRange } from '@/shared/lib/music';
+import { activityById, catalogForTier, isCoreWork, sessionSeconds } from './catalog';
+import { LEVEL_CHALLENGE, type SingingLevel } from './level';
+import { GOAL_SKILLS } from './skillMap';
+import type {
+  Activity,
+  DailyLesson,
+  DailyMinutes,
+  ImprovementGoal,
+  LearningGoal,
+  LessonStep,
+  SkillId,
+  WeekdayIndex,
+  WeeklyExerciseEntry,
+  WeeklyPlan,
+} from '../model/types';
 
 export const MIN_DAILY_MINUTES = 5;
+
+/**
+ * The exercise timing model's version. Bump it when timings are re-estimated:
+ * every stored plan is rebuilt once to the new lengths (see WeeklyPlanSync).
+ * v2 (Nov 2026): melody runs counted at three passes, per-exercise overhead.
+ */
+export const PLAN_TIMING_VERSION = 2;
 
 /** Short weekday names, Monday first, in the current app language (index getters, read lazily). */
 export const WEEKDAY_LABELS: readonly string[] = (() => {
@@ -36,17 +57,50 @@ export function resolveEntries(entries: WeeklyExerciseEntry[]): { entry: WeeklyE
   return result;
 }
 
-/** Total estimated minutes for a day's exercise list. */
-export function dayTotalMinutes(entries: WeeklyExerciseEntry[]): number {
-  return resolveEntries(entries).reduce((sum, { activity }) => sum + activity.minutes, 0);
+/** A day's plan entries as an (unfitted) lesson, in the order the user arranged them. */
+export function lessonFromWeeklyPlan(dayKey: string, entries: WeeklyExerciseEntry[]): DailyLesson {
+  const steps: LessonStep[] = resolveEntries(entries).map(({ entry, activity }, i) => ({
+    slot: `step-${i}`,
+    activity,
+    difficultyId: entry.difficultyId,
+    reason: t('learning.reasons.weeklyPlan'),
+    estMinutes: activity.minutes,
+  }));
+  return { dayKey, focus: null, steps, estMinutes: steps.reduce((sum, s) => sum + s.estMinutes, 0) };
 }
 
-/** Whether removing the entry at `index` would leave the day below the minimum. */
-export function canRemoveExercise(entries: WeeklyExerciseEntry[], index: number): boolean {
+/**
+ * A plan day as Today will actually run it: repetitions fitted to the
+ * singer's daily minutes (see `fitLessonToBudget`). Each resolved entry with
+ * its fitted rounds and average seconds, plus the day's total — the numbers
+ * the plan editor shows, so they match Home.
+ */
+export function fitWeeklyDay(
+  entries: WeeklyExerciseEntry[],
+  dailyMinutes: number,
+  range: PitchRange | null = null,
+): { items: { entry: WeeklyExerciseEntry; activity: Activity; rounds: number; seconds: number }[]; totalSeconds: number } {
+  const resolved = resolveEntries(entries);
+  const fit = fitLessonToBudget(lessonFromWeeklyPlan('', entries), dailyMinutes, range);
+  const items = resolved.map(({ entry, activity }, i) => {
+    const step = fit.steps[i];
+    const rounds = step.rounds ?? activity.rounds;
+    return { entry, activity, rounds, seconds: step.estSeconds ?? sessionSeconds(activity, rounds) };
+  });
+  return { items, totalSeconds: fit.estSeconds ?? items.reduce((sum, i) => sum + i.seconds, 0) };
+}
+
+/**
+ * Whether the entry at `index` can go without the day falling under the
+ * minimum: what is left, stretched as far as its exercises go, must still
+ * fill `MIN_DAILY_MINUTES`. Clearing the whole day is always allowed.
+ */
+export function canRemoveExercise(entries: WeeklyExerciseEntry[], index: number, range: PitchRange | null = null): boolean {
   if (index < 0 || index >= entries.length) return false;
   const without = entries.filter((_, i) => i !== index);
-  if (without.length === 0) return true; // clearing the whole day is fine
-  return dayTotalMinutes(without) >= MIN_DAILY_MINUTES;
+  if (without.length === 0) return true;
+  const longest = resolveEntries(without).reduce((sum, { activity }) => sum + sessionSeconds(activity, maxReps(activity, range)), 0);
+  return longest >= MIN_DAILY_MINUTES * 60;
 }
 
 /**
@@ -79,6 +133,41 @@ export const MAX_EXERCISES_PER_DAY = 12;
 const EASY_CHALLENGE = 0.35;
 
 export type VariedDayRole = 'warmup' | 'core' | 'cooldown';
+
+/** who the week is for: their level and what they want to improve (both optional) */
+export interface PlanFit {
+  level?: SingingLevel | null;
+  goals?: readonly ImprovementGoal[];
+}
+
+/** a level's band must leave at least this many core exercises, or the whole pool is used */
+const MIN_LEVEL_POOL = 4;
+
+/** the learning goal each onboarding improvement goal trains */
+const IMPROVEMENT_GOAL_SKILLS: Record<ImprovementGoal, LearningGoal> = {
+  'sing-in-tune': 'sing-in-tune',
+  'hit-notes': 'train-ear',
+  'feel-confident': 'performance',
+};
+
+/** the core work that suits a level: its challenge band, unless that leaves too little to rotate */
+function coreForLevel(work: Activity[], level: SingingLevel | null | undefined): Activity[] {
+  if (!level) return work;
+  const { min, max } = LEVEL_CHALLENGE[level];
+  const fitting = work.filter((a) => a.challenge >= min && a.challenge <= max);
+  return fitting.length >= MIN_LEVEL_POOL ? fitting : work;
+}
+
+/**
+ * The core pool weighted toward the singer's goals: an exercise that trains
+ * a goal's skills goes into the rotation twice, so it comes round about
+ * twice as often. Everything else still appears.
+ */
+function weightForGoals(work: Activity[], goals: readonly ImprovementGoal[] | undefined): Activity[] {
+  if (!goals?.length) return work;
+  const skills = new Set<SkillId>(goals.flatMap((g) => GOAL_SKILLS[IMPROVEMENT_GOAL_SKILLS[g]]));
+  return work.flatMap((a) => (a.skills.some((sk) => skills.has(sk)) ? [a, a] : [a]));
+}
 
 /** Where each exercise sits in a day of `count` exercises: easy in, cores, easy out. */
 function dayRoles(count: number): VariedDayRole[] {
@@ -116,8 +205,11 @@ function rotation(pool: readonly Activity[], rand: () => number) {
 /**
  * A week of varied practice days (index 0 = Monday) from the tier's catalog.
  *
- * Each day opens with an easy warm-up, ends with an easy cool-down when the
- * budget allows, and fills the middle with core work. Picks rotate through
+ * Each day is shaped like a voice lesson: it opens with a vocal warm-up,
+ * fills the middle with core work, puts a song last among the cores when
+ * there is room for one, and ends with a cool-down when the budget allows.
+ * (Without dedicated warm-ups or cool-downs in the pool, any easy exercise
+ * stands in.) Picks rotate through
  * the whole pool so the week covers everything available, and no exercise
  * repeats on consecutive days while the pool is big enough to avoid it. A
  * day whose exercises can't stretch to the budget (see `capacitySeconds`)
@@ -125,17 +217,32 @@ function rotation(pool: readonly Activity[], rand: () => number) {
  * A Premium day's first core comes from the Premium-only library, so every
  * Premium day shows it off — and a plan without any is recognisably a free
  * one; the rest of its cores draw on everything.
+ *
+ * `fit` tailors the week: a `level` keeps the core work to its challenge band
+ * (see `LEVEL_CHALLENGE`), and `goals` make the exercises that train them
+ * come round more often.
  */
 export function planVariedWeek(
   dailyMinutes: number,
   tier: 'free' | 'premium',
   rand: () => number,
+  fit: PlanFit = {},
 ): { role: VariedDayRole; activity: Activity }[][] {
   const pool = catalogForTier(tier);
-  const easy = pool.filter((a) => a.challenge <= EASY_CHALLENGE);
-  const premiumOnly = tier === 'premium' ? pool.filter((a) => a.tier === 'premium') : [];
-  const easyRotation = rotation(easy.length > 0 ? easy : pool, rand);
-  const coreRotation = rotation(pool, rand);
+  const allWork = pool.filter(isCoreWork);
+  const work = coreForLevel(allWork, fit.level);
+  // warm-up and cool-down stand-ins stay easy whatever the level
+  const easy = allWork.filter((a) => a.challenge <= EASY_CHALLENGE);
+  const easyFallback = easy.length > 0 ? easy : allWork;
+  const ofRole = (role: Activity['role']) => pool.filter((a) => a.role === role);
+  const premiumOnly = tier === 'premium' ? work.filter((a) => a.tier === 'premium') : [];
+  const warmups = ofRole('warmup');
+  const cooldowns = ofRole('cooldown');
+  const songs = ofRole('song');
+  const warmupRotation = rotation(warmups.length > 0 ? warmups : easyFallback, rand);
+  const cooldownRotation = rotation(cooldowns.length > 0 ? cooldowns : easyFallback, rand);
+  const songRotation = songs.length > 0 ? rotation(songs, rand) : null;
+  const coreRotation = rotation(weightForGoals(work, fit.goals), rand);
   const premiumRotation = premiumOnly.length > 0 ? rotation(premiumOnly, rand) : null;
   const roles = dayRoles(exerciseCountForBudget(dailyMinutes));
 
@@ -148,8 +255,20 @@ export function planVariedWeek(
     // pool can't spare them for the cool-down afterwards
     const order = roles.map((role, i) => ({ role, i })).sort((a, b) => Number(a.role === 'core') - Number(b.role === 'core'));
     const firstCore = roles.indexOf('core');
+    const lastCore = roles.lastIndexOf('core');
+    // repertoire closes the core work, when the day has a second core to give it
+    const songSlot = songRotation && lastCore > firstCore ? lastCore : -1;
     for (const { role, i } of order) {
-      const rotationFor = role !== 'core' ? easyRotation : i === firstCore && premiumRotation ? premiumRotation : coreRotation;
+      const rotationFor =
+        role === 'warmup'
+          ? warmupRotation
+          : role === 'cooldown'
+            ? cooldownRotation
+            : i === songSlot && songRotation
+              ? songRotation
+              : i === firstCore && premiumRotation
+                ? premiumRotation
+                : coreRotation;
       const activity = rotationFor.next(today, yesterday);
       if (!activity) continue;
       today.add(activity.id);
@@ -184,9 +303,10 @@ export function generateDefaultWeeklyPlan(
   dailyMinutes: DailyMinutes = 10,
   tier: 'free' | 'premium' = 'free',
   rand: () => number = Math.random,
+  fit: PlanFit = {},
 ): WeeklyPlan {
   const plan: WeeklyPlan = {};
-  planVariedWeek(dailyMinutes, tier, rand).forEach((steps, day) => {
+  planVariedWeek(dailyMinutes, tier, rand, fit).forEach((steps, day) => {
     plan[day as WeekdayIndex] = steps.map(({ activity }) => ({
       activityId: activity.id,
       kind: activity.kind,
@@ -194,6 +314,81 @@ export function generateDefaultWeeklyPlan(
     }));
   });
   return plan;
+}
+
+/**
+ * A short fingerprint of the exercises a tier may use. It changes whenever an
+ * app update adds or removes exercises (or the tier changes), which is the
+ * signal to rebuild an auto-generated weekly plan so new material shows up.
+ * Order-independent; ids are joined and hashed (FNV-1a) to keep it small.
+ */
+export function catalogFingerprint(tier: 'free' | 'premium'): string {
+  const ids = catalogForTier(tier)
+    .map((a) => `${a.kind}:${a.id}`)
+    .sort()
+    .join(',');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < ids.length; i++) {
+    hash ^= ids.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${tier}:${(hash >>> 0).toString(36)}`;
+}
+
+/** whether the user arranged this day by hand */
+export function dayIsCustom(entries: readonly WeeklyExerciseEntry[] | undefined): boolean {
+  return !!entries?.some((e) => e.custom);
+}
+
+/**
+ * The plan with `day` set to `entries` as a manual edit: every entry of the
+ * day is marked custom, so automatic rebuilds keep it. An empty day is removed.
+ */
+export function withEditedDay(plan: WeeklyPlan, day: WeekdayIndex, entries: readonly WeeklyExerciseEntry[]): WeeklyPlan {
+  const next = { ...plan };
+  if (entries.length === 0) delete next[day];
+  else next[day] = entries.map((e) => ({ ...e, custom: true as const }));
+  return next;
+}
+
+/**
+ * Merge a freshly generated plan into the current one, day by day:
+ *
+ * - today, when the user has already started it, stays as it is, so their
+ *   progress never vanishes under them — less any exercise they can no
+ *   longer open (`available`);
+ * - a day the user edited by hand stays theirs, less any exercise they can no
+ *   longer open (`available`, as `kind:id`). If nothing usable is left, it
+ *   takes the fresh list;
+ * - every other day takes the fresh list.
+ */
+export function mergeRebuiltPlan(
+  fresh: WeeklyPlan,
+  current: WeeklyPlan,
+  { today, todayStarted, available }: { today: WeekdayIndex; todayStarted: boolean; available: ReadonlySet<string> },
+): WeeklyPlan {
+  const merged: WeeklyPlan = {};
+  for (let d = 0; d < 7; d++) {
+    const day = d as WeekdayIndex;
+    const mine = current[day];
+    let pick = fresh[day];
+    if (day === today && todayStarted && mine?.length) {
+      // started: keep it, less anything that can no longer be opened
+      const usable = mine.filter((e) => available.has(`${e.kind}:${e.activityId}`));
+      if (usable.length > 0) pick = usable;
+    }
+    else if (dayIsCustom(mine)) {
+      const usable = mine!.filter((e) => available.has(`${e.kind}:${e.activityId}`));
+      if (usable.length > 0) pick = usable;
+    }
+    if (pick?.length) merged[day] = pick;
+  }
+  return merged;
+}
+
+/** every exercise a tier may open, as `kind:id` (see `mergeRebuiltPlan`) */
+export function availableActivityKeys(tier: 'free' | 'premium'): Set<string> {
+  return new Set(catalogForTier(tier).map((a) => `${a.kind}:${a.id}`));
 }
 
 /** Whether any day of the plan uses a Premium activity. */

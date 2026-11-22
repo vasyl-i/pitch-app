@@ -40,6 +40,8 @@ export interface GuidedStep {
   title: string;
   reason: string;
   estMinutes: number;
+  /** average seconds at the fitted repetitions; absent on plans saved before it existed */
+  estSeconds?: number;
   /** repetitions fitted to the day: ear rounds, or melody sung passes */
   totalRounds: number;
 }
@@ -76,6 +78,16 @@ interface LessonSessionState {
   clearPartial(slot: LessonSlot): void;
 }
 
+/**
+ * Whether the singer has begun the plan snapshotted for `day` (`YYYY-MM-DD`):
+ * a step finished, a step part-done, or a step open right now.
+ */
+export function lessonStartedOn(day: string): boolean {
+  const { planDate, completedSlots, partialProgress, activeSlot } = useLessonSessionStore.getState();
+  if (planDate !== day) return false;
+  return completedSlots.length > 0 || activeSlot !== null || Object.keys(partialProgress).length > 0;
+}
+
 export const useLessonSessionStore = create<LessonSessionState>()(
   persist(
     (set, get) => ({
@@ -100,6 +112,7 @@ export const useLessonSessionStore = create<LessonSessionState>()(
           title: s.activity.title,
           reason: s.reason,
           estMinutes: s.estMinutes,
+          estSeconds: s.estSeconds,
           totalRounds: s.rounds ?? s.activity.rounds,
         }));
 

@@ -9,7 +9,7 @@ import { SLOT_LABELS, guidedStepTitle } from '@/features/learning';
 import type { TodayExerciseStat } from '@/features/progress';
 import { AppText, ProgressCircle } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
-import { useTranslation } from '@/shared/i18n';
+import { formatApproxDuration, useTranslation } from '@/shared/i18n';
 import { todayColor } from '../todayPalette';
 import { EXERCISE_DESCRIPTIONS } from './exerciseIcons';
 import { ExerciseIcon } from '../../exercises/ui/ExerciseIcon';
@@ -17,6 +17,9 @@ import { ExerciseIcon } from '../../exercises/ui/ExerciseIcon';
 type StepStatus = 'completed' | 'in-progress' | 'ready' | 'upcoming';
 
 const ICON_SIZE = 56;
+
+/** a step's average length; plans saved before seconds were stored only know whole minutes */
+export const stepSeconds = (step: GuidedStep) => step.estSeconds ?? step.estMinutes * 60;
 
 export function ExerciseRow({ step, status, partialRounds, onPress }: {
   step: GuidedStep;
@@ -28,9 +31,8 @@ export function ExerciseRow({ step, status, partialRounds, onPress }: {
 }) {
   const { t } = useTranslation();
   const done = status === 'completed';
-  const description =
-    EXERCISE_DESCRIPTIONS[step.activityId] ??
-    `${SLOT_LABELS[step.slot] ?? t('home.practice')} · ${t('common.minutesShort', { count: step.estMinutes })}`;
+  // every row says how long it takes, ear drills included
+  const description = `${EXERCISE_DESCRIPTIONS[step.activityId] ?? SLOT_LABELS[step.slot] ?? t('home.practice')} · ${formatApproxDuration(stepSeconds(step))}`;
 
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>

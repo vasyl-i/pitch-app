@@ -20,9 +20,22 @@
 
 static const float THRESHOLD          = 0.12f;
 static const float FALLBACK_THRESHOLD = 0.3f;
+/* looser fallback for the levelled retry on semi-occluded sounds (lip trill) */
+static const float FALLBACK_THRESHOLD_OCCLUDED = 0.35f;
 static const float MIN_FREQ           = 55.0f;
 static const float RMS_GATE           = 0.002f;
 static const float CLIP_THRESHOLD     = 0.985f;
+
+/* Envelope levelling for the retry pass (see normalize_envelope) */
+static const float ENV_MS    = 2.0f;
+static const float ENV_FLOOR = 0.05f;
+
+/* Gated retry for semi-occluded sounds over the last PC_HISTORY samples
+   (see gated_difference; measured in yin.ts GATED_WINDOW) */
+static const float GATED_OPEN      = 0.25f;
+static const int   GATED_MIN_PAIRS = 150;
+static const float GATED_THRESHOLD = 0.25f;
+static const float GATED_NO_MATCH  = 2.0f;
 
 /* Octave-low guard */
 static const float OCTAVE_GUARD_MAX_CMND = 0.25f;
@@ -76,44 +89,17 @@ static const int    VG_MIN_FLOOR_SAMPLES = 20;
  * YIN implementation                                                  *
  * ------------------------------------------------------------------ */
 
-int yin_detect(
-    const float *buffer,
-    int length,
-    float sample_rate,
-    float *out_frequency,
-    float *out_rms,
-    float *out_clarity
-) {
-    /* AC-coupled RMS: rms = sqrt(E[x^2] - E[x]^2) */
-    float sum = 0.0f;
-    float sum_sq = 0.0f;
-    for (int i = 0; i < length; i++) {
-        sum += buffer[i];
-        sum_sq += buffer[i] * buffer[i];
-    }
-    float mean = sum / (float)length;
-    float variance = sum_sq / (float)length - mean * mean;
-    if (variance < 0.0f) variance = 0.0f;
-    float rms = sqrtf(variance);
-
-    *out_rms = rms;
-    *out_clarity = 0.0f;
-    *out_frequency = 0.0f;
-
-    if (rms < RMS_GATE) return 0;
-
+/* the lag search's upper bound: periods down to MIN_FREQ, within the window */
+static int max_lag_for(int length, float sample_rate) {
     int max_lag_from_freq = (int)floorf(sample_rate / MIN_FREQ);
     int max_lag = length - 1;
     if (max_lag_from_freq < max_lag) max_lag = max_lag_from_freq;
+    return max_lag;
+}
 
-    /* Allocate difference and CMND arrays on the stack for small windows,
-       heap for large. PC_WINDOW (512) is always small enough for stack. */
-    float diff_buf[PC_WINDOW];
-    float cmnd_buf[PC_WINDOW];
-    float *diff = (max_lag <= PC_WINDOW) ? diff_buf : (float *)malloc(sizeof(float) * (size_t)max_lag);
-    float *cmnd = (max_lag <= PC_WINDOW) ? cmnd_buf : (float *)malloc(sizeof(float) * (size_t)max_lag);
-
-    /* Difference function */
+/* YIN's difference function: per lag, the squared difference summed over the
+   window's first length - max_lag samples */
+static void difference_function(const float *buffer, int length, int max_lag, float *diff) {
     diff[0] = 0.0f;
     int integration_len = length - max_lag;
     for (int tau = 1; tau < max_lag; tau++) {
@@ -124,6 +110,22 @@ int yin_detect(
         }
         diff[tau] = s;
     }
+}
+
+/*
+ * YIN proper from a difference function: writes the period's frequency and
+ * clarity and returns 1, or returns 0 when no dip is convincing.
+ */
+static int pick_period(
+    const float *diff,
+    int max_lag,
+    float sample_rate,
+    float fallback_threshold,
+    float *out_frequency,
+    float *out_clarity
+) {
+    float cmnd_buf[PC_WINDOW];
+    float *cmnd = (max_lag <= PC_WINDOW) ? cmnd_buf : (float *)malloc(sizeof(float) * (size_t)max_lag);
 
     /* Cumulative mean normalized difference (CMND) */
     cmnd[0] = 1.0f;
@@ -146,7 +148,7 @@ int yin_detect(
     /* Fallback: best local minimum under FALLBACK_THRESHOLD */
     if (tau_estimate == -1) {
         int best_tau = -1;
-        float best_val = FALLBACK_THRESHOLD;
+        float best_val = fallback_threshold;
         for (int tau = 2; tau < max_lag; tau++) {
             if (cmnd[tau] < best_val) {
                 best_val = cmnd[tau];
@@ -154,7 +156,7 @@ int yin_detect(
             }
         }
         if (best_tau == -1) {
-            if (diff != diff_buf) { free(diff); free(cmnd); }
+            if (cmnd != cmnd_buf) free(cmnd);
             return 0;
         }
         tau_estimate = best_tau;
@@ -192,8 +194,160 @@ int yin_detect(
 
     *out_frequency = sample_rate / better_tau;
 
-    if (diff != diff_buf) { free(diff); free(cmnd); }
+    if (cmnd != cmnd_buf) free(cmnd);
     return 1;
+}
+
+/* YIN proper on one window */
+static int detect_period(
+    const float *buffer,
+    int length,
+    float sample_rate,
+    float fallback_threshold,
+    float *out_frequency,
+    float *out_clarity
+) {
+    int max_lag = max_lag_for(length, sample_rate);
+    float diff_buf[PC_WINDOW];
+    float *diff = (max_lag <= PC_WINDOW) ? diff_buf : (float *)malloc(sizeof(float) * (size_t)max_lag);
+    difference_function(buffer, length, max_lag, diff);
+    int found = pick_period(diff, max_lag, sample_rate, fallback_threshold, out_frequency, out_clarity);
+    if (diff != diff_buf) free(diff);
+    return found;
+}
+
+
+/*
+ * The window with its mean removed and its short-time amplitude envelope
+ * divided out (forward-then-backward one-pole smoothing of x^2, so the
+ * envelope is zero-phase). A lip trill is a steady voice whose loudness the
+ * lips chop 20-30 times a second; that swing alone defeats YIN's
+ * shifted-copy comparison, and levelling removes it. Used only as a retry:
+ * on every window it costs accuracy at low pitches. Mirrors normalizeEnvelope
+ * in yin.ts.
+ */
+static void normalize_envelope(const float *in, float *out, int n, float sample_rate, float mean, float *openness) {
+    float a = expf(-1.0f / ((ENV_MS / 1000.0f) * sample_rate));
+    /* out[] holds the envelope first, then is overwritten with the result */
+    float x0 = in[0] - mean;
+    float s = x0 * x0;
+    for (int i = 0; i < n; i++) {
+        float x = in[i] - mean;
+        s = a * s + (1.0f - a) * x * x;
+        out[i] = s;
+    }
+    s = out[n - 1];
+    float peak = 0.0f;
+    for (int i = n - 1; i >= 0; i--) {
+        s = a * s + (1.0f - a) * out[i];
+        out[i] = s;
+        if (s > peak) peak = s;
+    }
+    float floor_val = peak * ENV_FLOOR * ENV_FLOOR;
+    for (int i = 0; i < n; i++) {
+        /* each sample's envelope amplitude as a share of the loudest */
+        if (openness) openness[i] = peak > 0.0f ? sqrtf(out[i] / peak) : 0.0f;
+        float e = out[i] > floor_val ? out[i] : floor_val;
+        out[i] = (in[i] - mean) / sqrtf(e);
+    }
+}
+
+/*
+ * The gated retry's difference function over a PC_HISTORY-sample stretch:
+ * per lag, the mean squared difference over the pairs whose samples are both
+ * open (envelope >= GATED_OPEN of its peak), or GATED_NO_MATCH where fewer
+ * than GATED_MIN_PAIRS are. A breathy low trill holds too few glottal periods
+ * per lip flutter for plain or levelled YIN; comparing only open-lip samples
+ * finds them. Mirrors gatedDifference in yin.ts.
+ */
+static void gated_difference(const float *history, int n, float sample_rate, int max_lag, float *diff) {
+    float sum = 0.0f;
+    for (int i = 0; i < n; i++) sum += history[i];
+    float mean = sum / (float)n;
+    float x[PC_HISTORY];
+    float openness[PC_HISTORY];
+    normalize_envelope(history, x, n, sample_rate, mean, openness);
+    diff[0] = 0.0f;
+    for (int tau = 1; tau < max_lag; tau++) {
+        float s = 0.0f;
+        int pairs = 0;
+        for (int i = 0; i + tau < n; i++) {
+            if (openness[i] < GATED_OPEN || openness[i + tau] < GATED_OPEN) continue;
+            float delta = x[i] - x[i + tau];
+            s += delta * delta;
+            pairs++;
+        }
+        diff[tau] = pairs >= GATED_MIN_PAIRS ? s / (float)pairs : GATED_NO_MATCH;
+    }
+}
+
+int yin_detect_ex(
+    const float *buffer,
+    int length,
+    float sample_rate,
+    int occluded,
+    const float *history,
+    int history_len,
+    float *out_frequency,
+    float *out_rms,
+    float *out_clarity
+) {
+    /* AC-coupled RMS: rms = sqrt(E[x^2] - E[x]^2) */
+    float sum = 0.0f;
+    float sum_sq = 0.0f;
+    for (int i = 0; i < length; i++) {
+        sum += buffer[i];
+        sum_sq += buffer[i] * buffer[i];
+    }
+    float mean = sum / (float)length;
+    float variance = sum_sq / (float)length - mean * mean;
+    if (variance < 0.0f) variance = 0.0f;
+    float rms = sqrtf(variance);
+
+    *out_rms = rms;
+    *out_clarity = 0.0f;
+    *out_frequency = 0.0f;
+
+    if (rms < RMS_GATE) return 0;
+
+    /* Plain YIN first; only a window with no period is levelled and retried,
+       so every frame plain YIN answers is answered exactly as before. `rms`
+       stays the raw level either way (the voice gate reads it). */
+    if (detect_period(buffer, length, sample_rate, FALLBACK_THRESHOLD, out_frequency, out_clarity)) return 1;
+
+    /* semi-occluded, with a long enough stretch of audio: the gated retry */
+    if (occluded && history && history_len == PC_HISTORY) {
+        int max_lag = max_lag_for(length, sample_rate);
+        float gated_diff[PC_WINDOW];
+        if (max_lag <= PC_WINDOW) {
+            gated_difference(history, history_len, sample_rate, max_lag, gated_diff);
+            if (pick_period(gated_diff, max_lag, sample_rate, GATED_THRESHOLD, out_frequency, out_clarity)) return 1;
+        }
+    }
+
+    float level_buf[PC_WINDOW];
+    float *levelled = (length <= PC_WINDOW) ? level_buf : (float *)malloc(sizeof(float) * (size_t)length);
+    normalize_envelope(buffer, levelled, length, sample_rate, mean, NULL);
+    int found = detect_period(levelled, length, sample_rate,
+                              occluded ? FALLBACK_THRESHOLD_OCCLUDED : FALLBACK_THRESHOLD,
+                              out_frequency, out_clarity);
+    if (levelled != level_buf) free(levelled);
+    if (!found) {
+        *out_frequency = 0.0f;
+        *out_clarity = 0.0f;
+    }
+    return found;
+}
+
+int yin_detect(
+    const float *buffer,
+    int length,
+    float sample_rate,
+    float *out_frequency,
+    float *out_rms,
+    float *out_clarity
+) {
+    return yin_detect_ex(buffer, length, sample_rate, 0, NULL, 0, out_frequency, out_rms, out_clarity);
 }
 
 /* ------------------------------------------------------------------ *
@@ -202,6 +356,10 @@ int yin_detect(
 
 void pitch_processor_init(PitchProcessorState *state) {
     memset(state, 0, sizeof(PitchProcessorState));
+}
+
+void pitch_processor_set_occluded(PitchProcessorState *state, int occluded) {
+    state->occluded = occluded ? 1 : 0;
 }
 
 void pitch_processor_reset(PitchProcessorState *state) {
@@ -267,15 +425,17 @@ int pitch_processor_process(
 
     if (raw != raw_stack) free(raw);
 
-    /* Slide analysis window left, append decimated chunk */
-    if (dec_len >= PC_WINDOW) {
-        memcpy(state->window, decimated + dec_len - PC_WINDOW, sizeof(float) * PC_WINDOW);
-        state->filled = PC_WINDOW;
+    /* Slide the history left, append the decimated chunk. Its newest
+       PC_WINDOW samples are the analysis window; the whole PC_HISTORY feeds
+       the gated retry on semi-occluded sounds. */
+    if (dec_len >= PC_HISTORY) {
+        memcpy(state->window, decimated + dec_len - PC_HISTORY, sizeof(float) * PC_HISTORY);
+        state->filled = PC_HISTORY;
     } else if (dec_len > 0) {
-        memmove(state->window, state->window + dec_len, sizeof(float) * (size_t)(PC_WINDOW - dec_len));
-        memcpy(state->window + PC_WINDOW - dec_len, decimated, sizeof(float) * (size_t)dec_len);
+        memmove(state->window, state->window + dec_len, sizeof(float) * (size_t)(PC_HISTORY - dec_len));
+        memcpy(state->window + PC_HISTORY - dec_len, decimated, sizeof(float) * (size_t)dec_len);
         state->filled += dec_len;
-        if (state->filled > PC_WINDOW) state->filled = PC_WINDOW;
+        if (state->filled > PC_HISTORY) state->filled = PC_HISTORY;
     }
 
     if (decimated != dec_stack) free(decimated);
@@ -284,8 +444,11 @@ int pitch_processor_process(
 
     /* Run YIN on the filled window */
     float frequency, rms, clarity;
-    int found = yin_detect(state->window, PC_WINDOW, (float)sample_rate / (float)PC_DECIMATE,
-                           &frequency, &rms, &clarity);
+    const float *analysis = state->window + PC_HISTORY - PC_WINDOW;
+    int full = state->filled >= PC_HISTORY;
+    int found = yin_detect_ex(analysis, PC_WINDOW, (float)sample_rate / (float)PC_DECIMATE,
+                              state->occluded, full ? state->window : NULL, full ? PC_HISTORY : 0,
+                              &frequency, &rms, &clarity);
 
     out->rms = rms;
     out->clarity = clarity;

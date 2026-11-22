@@ -108,7 +108,8 @@ export type ExperienceLevel = 'complete-beginner' | 'beginner' | 'intermediate' 
 export type MusicReading = 'none' | 'basic' | 'comfortable' | 'advanced';
 export type PreferredDifficulty = 'adaptive' | 'easy' | 'normal' | 'challenge';
 export type CoachStyle = 'encouraging' | 'direct' | 'technical';
-export type DailyMinutes = 5 | 10 | 15 | 20 | 30;
+/** 5–8 are set from the singer's level (see `LEVEL_DAILY_MINUTES`); 10–30 were picked by hand before */
+export type DailyMinutes = 5 | 6 | 8 | 10 | 15 | 20 | 30;
 
 /** Goals selected during the simplified onboarding flow. */
 export type ImprovementGoal = 'sing-in-tune' | 'hit-notes' | 'feel-confident';
@@ -131,6 +132,12 @@ export interface WeeklyExerciseEntry {
   activityId: string;
   kind: ActivityKind;
   difficultyId?: string;
+  /**
+   * Set on every entry of a day the user edited by hand (added or removed an
+   * exercise). Automatic plan rebuilds leave such a day alone. Kept on the
+   * entries rather than beside the plan so it travels through sync as is.
+   */
+  custom?: true;
 }
 
 /**
@@ -219,7 +226,15 @@ export interface Activity {
   maxRounds?: number;
   /** the UI languages it is offered in; absent means every language (see `offeredIn`) */
   languages?: readonly string[];
+  /**
+   * Its fixed place in a lesson, when it has one. A lesson is shaped like a
+   * voice lesson: a `warmup` opens it, a `song` is the repertoire near the
+   * end, a `cooldown` closes it. Everything without a role is core work.
+   */
+  role?: LessonRole;
 }
+
+export type LessonRole = 'warmup' | 'song' | 'cooldown';
 
 /* ------------------------------------------------------------------ *
  * Lessons                                                             *
@@ -249,6 +264,8 @@ export interface LessonStep {
   /** why this step is in today's lesson — always explainable */
   reason: string;
   estMinutes: number;
+  /** average seconds at the fitted repetitions (set by `fitLessonToBudget`) */
+  estSeconds?: number;
   /** repetitions fitted to the day's time budget; defaults to `activity.rounds` */
   rounds?: number;
 }
@@ -259,6 +276,8 @@ export interface DailyLesson {
   focus: SkillId | null;
   steps: LessonStep[];
   estMinutes: number;
+  /** average seconds for the whole day (set by `fitLessonToBudget`) */
+  estSeconds?: number;
 }
 
 /* ------------------------------------------------------------------ *

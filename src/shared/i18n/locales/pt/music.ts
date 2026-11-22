@@ -8,4 +8,20 @@ export const music: PtLocaleShape<typeof en> = {
   keyLydian: '{{tonic}} lídio',
   keyMixolydian: '{{tonic}} mixolídio',
   keyChromatic: '{{tonic}} cromático',
+  keyPhrygian: '{{tonic}} frígio',
+  keyLocrian: '{{tonic}} lócrio',
+  offPitch: {
+    onPitch: 'Afinado',
+    slight: 'Ligeiramente desafinado',
+    noticeable: 'Bastante desafinado',
+    far: 'Muitas vezes desafinado',
+  },
+  noteOffset: {
+    onPitch: 'afinado',
+    slightSharp: 'um pouco acima',
+    slightFlat: 'um pouco abaixo',
+    sharp: 'acima',
+    flat: 'abaixo',
+  },
+  avgCentsOff: 'desvio médio de {{cents}}¢',
 };

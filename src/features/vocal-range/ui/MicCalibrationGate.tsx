@@ -1,9 +1,9 @@
-import { useEffect, type PropsWithChildren } from 'react';
+import { useEffect, type PropsWithChildren, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ParseKeys } from 'i18next';
 import { hapticWarning } from '@/shared/audio';
-import { Button, HeroActions, HeroMessage } from '@/shared/ui';
+import { Button, FlowHeading } from '@/shared/ui';
 import { gradient, palette, radii, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import { useMicCalibration, type CalibrationStatus } from '../lib/calibration';
@@ -14,8 +14,8 @@ import {
   MicPermissionDenied,
   MicTooNoisy,
   MicTooNoisySvg,
-  MusicNote,
 } from '../../../../assets/svg';
+import ListeningCat from '../../../../assets/svg/cats/ListeningCat';
 
 const COPY: Record<string, { title: ParseKeys; body: ParseKeys }> = {
   checking: { title: 'vocalRange.mic.checkingTitle', body: 'vocalRange.mic.checkingBody' },
@@ -27,8 +27,10 @@ const COPY: Record<string, { title: ParseKeys; body: ParseKeys }> = {
 };
 
 const ILLUSTRATION_SIZE = 118;
+/** the listening cat while the singer hums (artboard 154 × 198) */
+const CAT_WIDTH = 140;
+const CAT_HEIGHT = (CAT_WIDTH * 198) / 154;
 const ILLUSTRATIONS: Partial<Record<CalibrationStatus, typeof MicChecking>> = {
-  'listen-level': MusicNote,
   'listen-quiet': MicListenQuiet,
   'too-quiet': MicTooNoisy,
   'too-noisy': MicTooNoisySvg,
@@ -63,31 +65,45 @@ export function MicCalibrationGate({ children, __devStatusOverride }: MicCalibra
 
   if (status === 'permission-denied') {
     return (
-      <HeroMessage
-        illustration={<MicPermissionDenied size={ILLUSTRATION_SIZE} />}
+      <GateLayout
         title={t('vocalRange.mic.neededTitle')}
         body={t('vocalRange.mic.neededBody')}
+        illustration={<MicPermissionDenied size={ILLUSTRATION_SIZE} />}
       >
-        <HeroActions>
-          <Button title={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
-          <Button title={t('common.tryAgain')} variant="transparent" onPress={retry} />
-        </HeroActions>
-      </HeroMessage>
+        <Button title={t('common.openSettings')} onPress={() => void Linking.openSettings()} />
+        <Button title={t('common.tryAgain')} variant="transparent" onPress={retry} />
+      </GateLayout>
     );
   }
 
   const copy = COPY[status] ?? COPY.checking;
   const Illustration = ILLUSTRATIONS[status] ?? MicChecking;
+  const illustration =
+    status === 'listen-level' ? <ListeningCat width={CAT_WIDTH} height={CAT_HEIGHT} /> : <Illustration size={ILLUSTRATION_SIZE} />;
 
   return (
-    <HeroMessage illustration={<Illustration size={ILLUSTRATION_SIZE} />} title={t(copy.title)} body={t(copy.body)}>
-      {status === 'listen-level' && <LevelMeter level={level} />}
-      {WARNING_STATUSES.includes(status) && (
-        <HeroActions>
-          <Button variant="transparent" title={t('common.tryAgain')} onPress={retry} />
-        </HeroActions>
-      )}
-    </HeroMessage>
+    <GateLayout title={t(copy.title)} body={t(copy.body)} illustration={illustration} below={status === 'listen-level' && <LevelMeter level={level} />}>
+      {WARNING_STATUSES.includes(status) && <Button title={t('common.tryAgain')} onPress={retry} />}
+    </GateLayout>
+  );
+}
+
+/** a gate state: the heading, its illustration in the middle (anything `below` it), and the actions at the bottom */
+function GateLayout({ title, body, illustration, below, children }: PropsWithChildren<{
+  title: string;
+  body: string;
+  illustration: ReactNode;
+  below?: ReactNode;
+}>) {
+  return (
+    <View style={styles.fill}>
+      <FlowHeading title={title} subtitle={body} />
+      <View style={styles.art}>
+        {illustration}
+        {below}
+      </View>
+      <View style={styles.actions}>{children}</View>
+    </View>
   );
 }
 
@@ -106,11 +122,13 @@ const START = { x: 0, y: 0 };
 const END = { x: 1, y: 0 };
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  art: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xxl },
+  actions: { gap: spacing.md },
   meterTrack: {
     width: '100%',
     height: 10,
     overflow: 'hidden',
-    marginTop: spacing.xl,
     borderRadius: radii.pill,
     backgroundColor: palette.borderSubtle,
   },

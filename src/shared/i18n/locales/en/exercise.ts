@@ -1,4 +1,9 @@
 export const exercise = {
+  difficulty: {
+    easy: 'Easy',
+    medium: 'Medium',
+    hard: 'Hard',
+  },
   verdict: {
     perfect: 'Perfect',
     sharp: 'Slightly sharp',

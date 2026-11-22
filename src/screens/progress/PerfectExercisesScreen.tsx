@@ -5,6 +5,7 @@ import { perfectExercises, useProgressStore } from '@/features/progress';
 import { AppText, BackButton, Card, IconBubble, Screen } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { formatDate, useTranslation } from '@/shared/i18n';
+import { recordedExerciseTitle } from '@/features/learning';
 import { melodyById } from '@/entities/exercise';
 import type { ProgressScreenProps } from '@/app/navigation/types';
 
@@ -33,7 +34,12 @@ export function PerfectExercisesScreen({ navigation }: ProgressScreenProps<'Perf
           </Card>
         ) : (
           perfect.map((run) => (
-            <PerfectRunRow key={run.exerciseId} run={run} onPress={() => navigation.navigate('MelodyPractice', { exerciseId: run.exerciseId })} />
+            <PerfectRunRow
+              key={run.exerciseId}
+              run={run}
+              // an exercise since taken out of the library stays on the list, but can't be opened
+              onPress={melodyById(run.exerciseId) ? () => navigation.navigate('MelodyPractice', { exerciseId: run.exerciseId }) : undefined}
+            />
           ))
         )}
       </ScrollView>
@@ -41,15 +47,15 @@ export function PerfectExercisesScreen({ navigation }: ProgressScreenProps<'Perf
   );
 }
 
-function PerfectRunRow({ run, onPress }: { run: PerfectRun; onPress: () => void }) {
+function PerfectRunRow({ run, onPress }: { run: PerfectRun; onPress?: () => void }) {
   const { t } = useTranslation();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.rowSlot}>
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} disabled={!onPress} style={styles.rowSlot}>
       {({ pressed }) => (
         <Card style={[styles.card, styles.row, pressed && styles.pressed]}>
           <IconBubble name="trophy" size={40} iconSize={18} />
           <View style={styles.fill}>
-            <AppText variant="label">{melodyById(run.exerciseId)?.title ?? run.title}</AppText>
+            <AppText variant="label">{recordedExerciseTitle(run.exerciseId, run.title)}</AppText>
             <AppText variant="caption" style={styles.meta}>
               {t('progress.perfect.meta', {
                 best: run.bestScore,
@@ -58,7 +64,7 @@ function PerfectRunRow({ run, onPress }: { run: PerfectRun; onPress: () => void 
               })}
             </AppText>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={palette.textFaint} />
+          {onPress && <Ionicons name="chevron-forward" size={18} color={palette.textFaint} />}
         </Card>
       )}
     </Pressable>

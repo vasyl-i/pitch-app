@@ -19,7 +19,7 @@ export const learning: PtLocaleShape<typeof en> = {
   },
   improvementGoals: {
     singInTune: 'Cantar mais afinado',
-    hitNotes: 'Acertar nas notas com mais precisão',
+    hitNotes: 'Melhorar o ouvido musical',
     feelConfident: 'Sentir mais confiança a cantar',
   },
   goals: {

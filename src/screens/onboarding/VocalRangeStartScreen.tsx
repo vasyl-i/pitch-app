@@ -1,24 +1,22 @@
-import { Image, StyleSheet, View } from 'react-native';
-import { AppText, Button, FlowScreen } from '@/shared/ui';
-import { spacing } from '@/shared/theme';
+import { StyleSheet, View } from 'react-native';
+import { Button, FlowHeading, FlowScreen } from '@/shared/ui';
 import { useTranslation } from '@/shared/i18n';
 import type { OnboardingScreenProps } from '@/app/navigation/types';
+import SingingCat from '../../../assets/svg/cats/SingingCat';
+import { onboardingProgress } from './steps';
 
-const ICON = require('../../../assets/onboarding/tune.png');
+/** the singing cat's artboard is 152 × 232 */
+const CAT_WIDTH = 120;
+const CAT_HEIGHT = (CAT_WIDTH * 232.124) / 152;
 
-/** Before range detection: treble clef icon, what's about to happen, and Start. */
+/** Before range detection: what's about to happen, the singing cat, and Start. */
 export function VocalRangeStartScreen({ navigation }: OnboardingScreenProps<'RangeStart'>) {
   const { t } = useTranslation();
   return (
-    <FlowScreen onBack={navigation.goBack}>
-      <View style={styles.content}>
-        <Image source={ICON} style={styles.icon} resizeMode="contain" />
-        <AppText variant="title" center style={styles.title}>
-          {t('onboarding.rangeStart.title')}
-        </AppText>
-        <AppText variant="body" center style={styles.subtitle}>
-          {t('onboarding.rangeStart.subtitle')}
-        </AppText>
+    <FlowScreen onBack={navigation.goBack} progress={onboardingProgress('RangeStart')}>
+      <FlowHeading title={t('onboarding.rangeStart.title')} subtitle={t('onboarding.rangeStart.subtitle')} />
+      <View style={styles.art}>
+        <SingingCat width={CAT_WIDTH} height={CAT_HEIGHT} />
       </View>
       <Button title={t('common.start')} onPress={() => navigation.navigate('Lowest')} />
     </FlowScreen>
@@ -26,8 +24,5 @@ export function VocalRangeStartScreen({ navigation }: OnboardingScreenProps<'Ran
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 100, height: 100 },
-  title: { marginTop: spacing.xl },
-  subtitle: { marginTop: spacing.md },
+  art: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 32 },
 });

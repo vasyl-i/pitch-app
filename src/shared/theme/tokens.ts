@@ -16,7 +16,7 @@
 import type { Language } from '@/shared/i18n';
 import { preferredLanguage } from '@/shared/i18n/device';
 
-/** the accent (#EEFF88) at `alpha` — tints, glows and fills that need a strength of their own */
+/** the accent (#F3FFA7) at `alpha` — tints, glows and fills that need a strength of their own */
 export function accentAlpha(alpha: number): string {
   return `rgba(238, 255, 136, ${alpha})`;
 }
@@ -55,7 +55,7 @@ export const palette = {
   /** the rounded square behind a settings row's icon */
   iconCircle: 'rgba(82, 81, 88, 0.7)',
 
-  accent: '#EEFF88',
+  accent: '#F3FFA7',
   /** the accent as a soft fill behind accent text: selected chips and pills */
   accentTint: accentAlpha(0.14),
   accentSecondary: '#8B7CFF',
@@ -73,8 +73,18 @@ export const palette = {
   warningTint: 'rgba(232, 201, 122, 0.26)',
   dangerTint: 'rgba(255, 109, 92, 0.22)',
 
-  buttonPrimaryBg: '#EEFF88',
+  /** the practice canvas's live pitch: near the note / anywhere else (see guideColorForCents) */
+  pitchClose: '#F3FFA7',
+  /** a lighter cousin of `notePill`, so the line stays readable over the notes */
+  pitchFar: '#C4CBFF',
+  /** the practice canvas's target notes: outline, and fill once sung */
+  notePill: '#919CF7',
+
+  buttonPrimaryBg: '#F3FFA7',
   buttonPrimaryText: '#000000',
+
+  /** step and exercise progress bars (onboarding header, practice sessions) */
+  progressFill: '#919CF7',
 
   /** a meter's fill outside its good band (confidence below the accent threshold) */
   meterFill: '#7189FF',
@@ -104,7 +114,7 @@ export const categoryColors = [
 /** Gradient stop sets — always applied top-left → bottom-right. */
 export const gradient = {
   /** short accent gradient for active chips, glow shadows, progress fills */
-  accent: ['#EEFF88', '#c6dc43'] as const,
+  accent: ['#F3FFA7', '#c6dc43'] as const,
   /** faint sheen on glass card edges */
   cardSheen: ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)'] as const,
   /**

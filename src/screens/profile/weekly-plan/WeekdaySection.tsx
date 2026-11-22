@@ -1,25 +1,36 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { dayTotalMinutes, resolveEntries, type WeeklyExerciseEntry } from '@/features/learning';
+import { useMemo } from 'react';
+import { dayIsCustom, fitWeeklyDay, type Activity, type WeeklyExerciseEntry } from '@/features/learning';
+import type { PitchRange } from '@/shared/lib/music';
 import { difficultyLabel } from '@/features/ear-training';
 import { AppText } from '@/shared/ui';
 import { palette, radii, spacing, whiteAlpha } from '@/shared/theme';
-import { useTranslation } from '@/shared/i18n';
+import { formatApproxDuration, t as translate, useTranslation } from '@/shared/i18n';
 
-/** one weekday: its summary row, and when open its exercises with remove buttons and "Add exercise" */
-export function WeekdaySection({ label, entries, expanded, onToggle, onRemove, onAdd }: {
+/**
+ * One weekday: its summary row, and when open its exercises with remove
+ * buttons, "Add exercise" and, for a day the user edited, "Reset to automatic".
+ */
+export function WeekdaySection({ label, entries, dailyMinutes, range, expanded, onToggle, onRemove, onAdd, onReset }: {
   label: string;
   entries: WeeklyExerciseEntry[];
+  /** the singer's daily minutes: lengths are shown fitted to it, as Today runs them */
+  dailyMinutes: number;
+  range: PitchRange | null;
   expanded: boolean;
   onToggle: () => void;
   onRemove: (index: number) => void;
   onAdd: () => void;
+  /** hand a hand-edited day back to the automatic plan */
+  onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const resolved = resolveEntries(entries);
+  const { items, totalSeconds } = useMemo(() => fitWeeklyDay(entries, dailyMinutes, range), [entries, dailyMinutes, range]);
+  const custom = dayIsCustom(entries);
   const summary =
-    resolved.length > 0
-      ? `${t('profile.weekly.exerciseCount', { count: resolved.length })} · ${t('common.minutesShort', { count: dayTotalMinutes(entries) })}`
+    items.length > 0
+      ? `${t('profile.weekly.exerciseCount', { count: items.length })} · ${formatApproxDuration(totalSeconds)}`
       : t('profile.weekly.noExercises');
 
   return (
@@ -30,7 +41,7 @@ export function WeekdaySection({ label, entries, expanded, onToggle, onRemove, o
             <View style={styles.fill}>
               <AppText variant="label">{label}</AppText>
               <AppText variant="caption" style={styles.summary}>
-                {summary}
+                {custom ? `${summary} · ${t('profile.weekly.editedByYou')}` : summary}
               </AppText>
             </View>
             <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textFaint} />
@@ -40,15 +51,15 @@ export function WeekdaySection({ label, entries, expanded, onToggle, onRemove, o
 
       {expanded && (
         <View style={styles.expanded}>
-          {resolved.length > 0 ? (
-            resolved.map(({ entry, activity }, idx) => (
+          {items.length > 0 ? (
+            items.map(({ entry, activity, rounds, seconds }, idx) => (
               <View key={`${entry.activityId}-${idx}`} style={styles.entry}>
                 <View style={styles.fill}>
                   <AppText variant="small" color={palette.textPrimary}>
                     {activity.title}
                   </AppText>
                   <AppText variant="caption" style={styles.entryMeta}>
-                    {t('common.minutesShort', { count: activity.minutes })}
+                    {[formatApproxDuration(seconds), repsLabel(activity, rounds)].filter(Boolean).join(' · ')}
                     {entry.difficultyId ? ` · ${difficultyLabel(entry.activityId, entry.difficultyId)}` : ''}
                   </AppText>
                 </View>
@@ -63,16 +74,32 @@ export function WeekdaySection({ label, entries, expanded, onToggle, onRemove, o
             </AppText>
           )}
 
-          <Pressable onPress={onAdd} accessibilityRole="button" style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-            <Ionicons name="add" size={16} color={palette.accent} />
-            <AppText variant="small" color={palette.accent}>
-              {t('profile.weekly.add')}
-            </AppText>
-          </Pressable>
+          <View style={styles.actions}>
+            <Pressable onPress={onAdd} accessibilityRole="button" style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+              <Ionicons name="add" size={16} color={palette.accent} />
+              <AppText variant="small" color={palette.accent}>
+                {t('profile.weekly.add')}
+              </AppText>
+            </Pressable>
+            {custom && (
+              <Pressable onPress={onReset} accessibilityRole="button" style={({ pressed }) => [styles.reset, pressed && styles.pressed]}>
+                <Ionicons name="refresh" size={15} color={palette.textSecondary} />
+                <AppText variant="small" color={palette.textSecondary}>
+                  {t('profile.weekly.reset')}
+                </AppText>
+              </Pressable>
+            )}
+          </View>
         </View>
       )}
     </View>
   );
+}
+
+/** "5 rounds" for an ear drill, "2 keys" for a scale sung in several keys; nothing for a single run */
+function repsLabel(activity: Activity, rounds: number): string {
+  if (activity.kind === 'ear') return translate('profile.weekly.rounds', { count: rounds });
+  return rounds > 1 ? translate('profile.weekly.keys', { count: rounds }) : '';
 }
 
 const styles = StyleSheet.create({
@@ -85,12 +112,21 @@ const styles = StyleSheet.create({
   entry: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, paddingLeft: spacing.sm },
   entryMeta: { marginTop: 1 },
   empty: { paddingVertical: spacing.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  reset: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    backgroundColor: palette.surface,
+  },
   add: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: spacing.xs,
-    marginTop: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radii.pill,

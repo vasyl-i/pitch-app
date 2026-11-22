@@ -16,8 +16,12 @@ import {
   DEFAULT_PREFERENCES,
   useLearningStore,
   useLessonSessionStore,
+  useLevelStore,
   usePreferencesStore,
+  type FirstDayState,
+  type LevelChoice,
   type MasteryHistory,
+  type SingingLevel,
   type SkillId,
 } from '@/features/learning';
 
@@ -95,6 +99,7 @@ async function pushLearningPreferences() {
   const userId = getUserId();
   const prefs = usePreferencesStore.getState().preferences;
   if (!userId || !prefs) return;
+  const level = useLevelStore.getState();
 
   await supabase.from('learning_preferences').upsert({
     user_id: userId,
@@ -112,6 +117,10 @@ async function pushLearningPreferences() {
     disabled_exercises: prefs.disabledExercises ?? [],
     skip_redo_warning: prefs.skipRedoWarning ?? false,
     weekly_plan: prefs.weeklyPlan ?? null,
+    improvement_goals: prefs.improvementGoals ?? null,
+    singing_level: level.choice,
+    detected_level: level.detected,
+    first_day: level.firstDay,
     updated_at: new Date(prefs.updatedAt || Date.now()).toISOString(),
   });
 }
@@ -357,8 +366,17 @@ async function reconcilePreferences(userId: string) {
       disabledExercises: lp.disabled_exercises ?? [],
       skipRedoWarning: lp.skip_redo_warning ?? false,
       weeklyPlan: lp.weekly_plan ?? undefined,
+      improvementGoals: lp.improvement_goals ?? local?.improvementGoals,
       updatedAt: serverAt,
     });
+    // a row written before the level existed says nothing about it: keep what this device knows
+    if (lp.singing_level != null) {
+      useLevelStore.getState().importLevel({
+        choice: lp.singing_level as LevelChoice,
+        detected: (lp.detected_level as SingingLevel | null) ?? null,
+        firstDay: (lp.first_day as FirstDayState | null) ?? null,
+      });
+    }
   } else if (local && (!lp || local.updatedAt > serverAt)) {
     await pushLearningPreferences();
   }

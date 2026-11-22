@@ -18,11 +18,16 @@ import { localizeContent } from '../../shared/i18n';
 
 export type ExerciseCategory =
   // ---- free -----------------------------------------------------------
+  | 'sovt'
   | 'warmup'
+  | 'sustain'
   | 'melody'
+  | 'cooldown'
   // ---- premium: the advanced practice library --------------------------
   | 'modes'
+  | 'scales'
   | 'jazz'
+  | 'intervals'
   | 'chromatic'
   | 'agility'
   | 'belt'
@@ -40,6 +45,11 @@ export interface ExerciseCategoryMeta {
   /** ascending display order in the library */
   order: number;
   /**
+   * Its fixed place in a lesson, when it has one: a `warmup` family opens a
+   * day and a `cooldown` family closes it, and neither is used as core work.
+   */
+  lessonRole?: 'warmup' | 'cooldown';
+  /**
    * How a guided lesson repeats it to fill the day's time: `once` — a single
    * run (listen, then sing it alone), since a tune belongs in its own key;
    * `ladder` — round after round, each a semitone higher, climbing through
@@ -51,6 +61,48 @@ export interface ExerciseCategoryMeta {
 export type ExerciseRepeat = 'once' | 'ladder';
 
 export const EXERCISE_CATEGORIES: readonly ExerciseCategoryMeta[] = localizeContent('exerciseCategory', [
+  {
+    id: 'sovt',
+    label: 'Lip trills & humming',
+    tagline: 'Gentle sounds that wake the voice up without strain.',
+    tier: 'free',
+    order: 5,
+    repeats: 'ladder',
+    lessonRole: 'warmup',
+  },
+  {
+    id: 'sustain',
+    label: 'Long notes & breath',
+    tagline: 'Hold a note steady and make one breath last.',
+    tier: 'free',
+    order: 15,
+    repeats: 'ladder',
+  },
+  {
+    id: 'cooldown',
+    label: 'Cool-down',
+    tagline: 'Soft descending sounds to finish relaxed.',
+    tier: 'free',
+    order: 25,
+    repeats: 'once',
+    lessonRole: 'cooldown',
+  },
+  {
+    id: 'scales',
+    label: 'Advanced scales',
+    tagline: 'Harmonic and melodic minor, blues, whole-tone and pentatonic patterns.',
+    tier: 'premium',
+    order: 35,
+    repeats: 'ladder',
+  },
+  {
+    id: 'intervals',
+    label: 'Intervals',
+    tagline: 'Every interval from a half step to an octave, rising and falling.',
+    tier: 'premium',
+    order: 45,
+    repeats: 'ladder',
+  },
   {
     id: 'warmup',
     label: 'Scales, arpeggios & warm-ups',

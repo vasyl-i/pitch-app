@@ -1,6 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { palette, spacing } from '@/shared/theme';
 import { AppBackground } from './AppBackground';
 
@@ -27,6 +27,10 @@ export function useBottomInset() {
  */
 export function Screen({ children, style, backdrop, overlay, dismissKeyboard, avoidKeyboard, noHorizontalPadding, noBottomPadding }: PropsWithChildren<{ style?: ViewStyle; backdrop?: ReactNode; overlay?: ReactNode; dismissKeyboard?: boolean; avoidKeyboard?: boolean; noHorizontalPadding?: boolean; noBottomPadding?: boolean }>) {
   const bottomInset = useBottomInset();
+  // padded from the provider's insets (known from launch), not a native
+  // SafeAreaView: that one measures after mounting, so every new screen drew
+  // its first frame under the status bar and then jumped down
+  const insets = useSafeAreaInsets();
 
   const content = (
     <View
@@ -50,7 +54,7 @@ export function Screen({ children, style, backdrop, overlay, dismissKeyboard, av
   return (
     <View style={styles.root}>
       {backdrop ?? <AppBackground />}
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <View style={[styles.safe, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
         {avoidKeyboard ? (
           <KeyboardAvoidingView
             style={styles.safe}
@@ -59,7 +63,7 @@ export function Screen({ children, style, backdrop, overlay, dismissKeyboard, av
             {inner}
           </KeyboardAvoidingView>
         ) : inner}
-      </SafeAreaView>
+      </View>
       {overlay}
     </View>
   );

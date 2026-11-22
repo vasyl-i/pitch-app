@@ -23,6 +23,12 @@ Java_expo_modules_pitchnative_PitchNativeModule_nativeResetProcessor(JNIEnv *env
 }
 
 JNIEXPORT void JNICALL
+Java_expo_modules_pitchnative_PitchNativeModule_nativeSetOccluded(JNIEnv *env, jobject thiz, jlong ptr, jboolean occluded) {
+    PitchProcessorState *state = (PitchProcessorState *)(intptr_t)ptr;
+    if (state) pitch_processor_set_occluded(state, occluded ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL
 Java_expo_modules_pitchnative_PitchNativeModule_nativeDestroyProcessor(JNIEnv *env, jobject thiz, jlong ptr) {
     PitchProcessorState *state = (PitchProcessorState *)(intptr_t)ptr;
     if (state) free(state);

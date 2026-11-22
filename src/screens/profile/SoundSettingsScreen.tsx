@@ -9,6 +9,7 @@ import { ChipGroup, Screen, ScreenHeader } from '@/shared/ui';
 import { spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import type { RootScreenProps } from '@/app/navigation/types';
+import { BluetoothDelaySection } from './BluetoothDelaySection';
 
 const VOLUME_LEVELS = [
   { value: 0.25, key: 'quiet' },
@@ -61,6 +62,8 @@ export function SoundSettingsScreen({ navigation }: RootScreenProps<'SoundSettin
           selected={[soundType]}
           onSelect={(type) => { setSoundType(type); preloadSamples(type).then(() => preview()); }}
         />
+
+        <BluetoothDelaySection />
       </View>
     </Screen>
   );

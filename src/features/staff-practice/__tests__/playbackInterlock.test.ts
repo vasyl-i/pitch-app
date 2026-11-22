@@ -4,10 +4,12 @@
  * gated and — critically — when it is let back in.
  */
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import { referenceContaminates } from '@/features/pitch-detection/lib/referenceGate';
 import { resetReferenceMonitor } from '@/shared/audio/referenceMonitor';
-import { __oscillators, __resetOscillators } from '../../../../scripts/stubs/react-native-audio-api';
+import { preloadSamples } from '@/shared/audio/pianoSampler';
+import { getSoundPrefs } from '@/shared/audio/soundStore';
+import { __sources, __resetSources } from '../../../../scripts/stubs/react-native-audio-api';
 import { createMelodyPlayer } from '../lib/melodyPlayer';
 
 const notes = [
@@ -16,9 +18,13 @@ const notes = [
   { midi: 64, start: 2, duration: 1 },
 ];
 
+// notes are sampled; one not yet decoded is skipped (and loaded), so decode
+// the instrument first, as the app does before a run
+before(() => preloadSamples(getSoundPrefs().soundType));
+
 beforeEach(() => {
   resetReferenceMonitor();
-  __resetOscillators();
+  __resetSources();
 });
 
 describe('what each stage actually sounds', () => {
@@ -29,18 +35,18 @@ describe('what each stage actually sounds', () => {
     const accompaniment = createMelodyPlayer(notes, () => {}, { gatesMicrophone: false });
     accompaniment.start();
 
-    assert.equal(__oscillators.length, notes.length, 'one voice per note must be scheduled');
+    assert.equal(__sources.length, notes.length, 'one voice per note must be scheduled');
     assert.equal(referenceContaminates(), false, 'and the singer must still be heard');
   });
 
   it('sounds the demo', () => {
     createMelodyPlayer(notes, () => {}, {}).start();
-    assert.equal(__oscillators.length, notes.length);
+    assert.equal(__sources.length, notes.length);
   });
 
   it('sounds nothing for the solo pass', () => {
     createMelodyPlayer(notes, () => {}, { silent: true, leadIn: 0 }).start();
-    assert.equal(__oscillators.length, 0, 'the unaided pass has no oscillator to leak from');
+    assert.equal(__sources.length, 0, 'the unaided pass has no voice to leak from');
   });
 });
 

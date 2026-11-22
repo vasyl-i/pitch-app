@@ -15,6 +15,20 @@ interface ScreenEntry {
   onPress: (nav: any) => void;
 }
 
+/** a plausible detected range: G2 to G4 */
+const RANGE_MOCK = { low: { midi: 43, confidence: 0.9 }, high: { midi: 67, confidence: 0.9 } };
+
+const SHARE_RESULT_MOCK = {
+  title: 'Major pentatonic scale',
+  meta: 'Scales, arpeggios & warm-ups · 1 min · Easy',
+  score: 86,
+  avgCents: 12,
+  rhythm: 91,
+  stability: 78,
+  notesOnPitch: 9,
+  notesTotal: 11,
+};
+
 const SCREENS: ScreenEntry[] = [
   // Tabs
   { label: '🏠 Today (Home)', onPress: (n) => n.navigate('Main', { screen: 'HomeTab' }) },
@@ -38,6 +52,15 @@ const SCREENS: ScreenEntry[] = [
   { label: '🔥 Weak Spots', onPress: (n) => n.navigate('WeakSpots') },
   { label: '💎 Paywall', onPress: (n) => n.navigate('Paywall', { source: 'unknown' }) },
   { label: '🔔 Notifications', onPress: (n) => n.navigate('Notifications') },
+  { label: '🎙️ Vocal Monitor', onPress: (n) => n.navigate('VocalMonitor') },
+  { label: '🌬️ Breath (hiss) exercise', onPress: (n) => n.navigate('HissExercise') },
+  { label: '🎵 Melody Practice (lip trill)', onPress: (n) => n.navigate('MelodyPractice', { exerciseId: 'lip-trill-five' }) },
+  { label: '📤 Share result (story image)', onPress: (n) => n.navigate('ShareResult', SHARE_RESULT_MOCK) },
+  { label: '🧭 Journey area (pitch)', onPress: (n) => n.navigate('Main', { screen: 'ProgressTab', params: { screen: 'JourneyArea', params: { category: 'pitch' } } }) },
+  { label: '🗓️ Exercise picker (day 1)', onPress: (n) => n.navigate('ExercisePicker', { dayIndex: 0 }) },
+
+  // Components without a route of their own (level result, banners, sheets)
+  { label: '🧩 Component previews (level result…)', onPress: (n) => n.navigate('DevComponents') },
 
   // Settings sub-screens
   { label: '⏰ Reminder Settings', onPress: (n) => n.navigate('ReminderSettings') },
@@ -45,6 +68,7 @@ const SCREENS: ScreenEntry[] = [
   { label: '🎛️ Exercise Settings', onPress: (n) => n.navigate('ExerciseSettings') },
   { label: '📅 Weekly Plan', onPress: (n) => n.navigate('WeeklyPlan') },
   { label: '🔊 Sound Settings', onPress: (n) => n.navigate('SoundSettings') },
+  { label: '🌐 Language Settings', onPress: (n) => n.navigate('LanguageSettings') },
   { label: '💳 Manage Subscription', onPress: (n) => n.navigate('ManageSubscription') },
   { label: '🎤 Vocal Range Settings', onPress: (n) => n.navigate('VocalRangeSettings') },
   { label: '🔑 Change Password', onPress: (n) => n.navigate('NewPassword', { requireOldPassword: true }) },
@@ -52,7 +76,12 @@ const SCREENS: ScreenEntry[] = [
   // Onboarding flow
   { label: '👋 Onboarding (Welcome)', onPress: (n) => n.navigate('Onboarding') },
   { label: '🎯 Improvement Goals', onPress: (n) => n.navigate('Onboarding', { screen: 'Goals' }) },
-  { label: '🎵 Practice Rhythm', onPress: (n) => n.navigate('Onboarding', { screen: 'PracticeRhythm' }) },
+  { label: '🎚️ Choose your experience (onboarding)', onPress: (n) => n.navigate('Onboarding', { screen: 'Level' }) },
+  { label: '🎚️ Choose your experience (existing user)', onPress: (n) => n.navigate('LevelCheck') },
+  { label: '⏰ Reminder (onboarding)', onPress: (n) => n.navigate('Onboarding', { screen: 'Reminder' }) },
+  { label: '🎤 Range start (onboarding)', onPress: (n) => n.navigate('Onboarding', { screen: 'RangeStart' }) },
+  { label: '📊 Range results (onboarding, mock)', onPress: (n) => n.navigate('Onboarding', { screen: 'Results', params: RANGE_MOCK }) },
+  { label: '📊 Range results (re-detect, mock)', onPress: (n) => n.navigate('RedetectResults', RANGE_MOCK) },
 
   // Mic calibration states
   { label: '🎙️ Mic Calibration States', onPress: (n) => n.navigate('DevMicCalibration') },

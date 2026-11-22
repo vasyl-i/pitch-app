@@ -1,6 +1,8 @@
 /** Staff-based melody practice: the session runtime and its renderer. */
-export { cuesStartingNote, useStaffSession } from './model/useStaffSession';
+export { cuesStartingNote, useListenIntro, useStaffSession } from './model/useStaffSession';
 export { useStaffStore } from './model/staffStore';
+export { useTakePlayback } from './model/useTakePlayback';
+export { useMelodyPreview } from './model/useMelodyPreview';
 export { metronomeSupported, useHapticMetronome } from './model/useHapticMetronome';
 export {
   directionFor,
@@ -16,7 +18,7 @@ export {
 export type { ScaleDirection, SpeedLevel } from './model/speedStore';
 export { LiveReadout } from './ui/LiveReadout';
 export { PianoKeyboard } from './ui/PianoKeyboard';
-export { PracticeCanvas } from './ui/PracticeCanvas';
+export { PracticeCanvas, sungWell } from './ui/PracticeCanvas';
 export { MicGlow } from './ui/MicGlow';
 export { DirectionChips, SpeedChips } from './ui/TempoChips';
 export { MetronomeButton } from './ui/MetronomeButton';

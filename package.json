@@ -1,6 +1,6 @@
 {
   "name": "pitch-coach",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -16,10 +16,12 @@
     "submit:android": "node scripts/release/submit-android-review.mjs",
     "build:android:local": "eas build --platform android --profile production --local --output ../pitchgym-builds/pitchgym.aab",
     "typecheck": "tsc --noEmit",
+    "lint:rules": "node scripts/check-rules.mjs",
     "test": "node --import ./scripts/register-ts.mjs --test 'src/**/__tests__/*.test.ts'",
     "benchmark": "node --import ./scripts/register-ts.mjs src/features/pitch-detection/benchmark/cli.ts",
     "benchmark:check": "node --import ./scripts/register-ts.mjs src/features/pitch-detection/benchmark/cli.ts --check",
-    "postinstall": "npx patch-package"
+    "postinstall": "npx patch-package",
+    "test:quiet": "node --import ./scripts/register-ts.mjs --test --test-reporter=dot 'src/**/__tests__/*.test.ts'"
   },
   "engines": {
     "node": ">=20"
@@ -43,7 +45,8 @@
     "expo": "~57.0.10",
     "expo-apple-authentication": "~57.0.1",
     "expo-blur": "~57.0.2",
-    "expo-build-properties": "~57.0.22",
+    "expo-build-properties": "~57.0.23",
+    "expo-constants": "~57.0.24",
     "expo-crypto": "^57.0.1",
     "expo-document-picker": "~57.0.1",
     "expo-font": "~57.0.1",
@@ -54,8 +57,10 @@
     "expo-localization": "~57.0.2",
     "expo-notifications": "~57.0.19",
     "expo-secure-store": "^57.0.1",
+    "expo-sharing": "~57.0.26",
     "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
+    "expo-store-review": "~57.0.3",
     "expo-web-browser": "^57.0.2",
     "i18next": "^26.5.2",
     "lottie-react-native": "~7.3.8",
@@ -70,6 +75,7 @@
     "react-native-reanimated": "4.5.0",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "4.25.2",
+    "react-native-share": "^12.3.1",
     "react-native-svg": "^15.15.5",
     "react-native-toast-message": "^2.5.2",
     "react-native-worklets": "0.10.0",

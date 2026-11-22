@@ -39,7 +39,7 @@ export type ProfileStackParamList = {
   ProfileHome: undefined;
 };
 
-/** First-launch onboarding: welcome → voice detection → results → goals → reminder. */
+/** First-launch onboarding: welcome → voice detection → results → goals → reminder → level. */
 export type OnboardingStackParamList = {
   Welcome: undefined;
   /** Educational interstitial — not currently wired into the flow */
@@ -47,8 +47,9 @@ export type OnboardingStackParamList = {
   Highest: { low: DetectionResult };
   Results: { low: DetectionResult; high: DetectionResult };
   Goals: undefined;
-  PracticeRhythm: undefined;
   Reminder: undefined;
+  /** "How much singing experience do you have?", then the first practice day */
+  Level: undefined;
   RangeStart: undefined;
 };
 
@@ -69,6 +70,8 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   Onboarding: undefined;
   Main: NavigatorScreenParams<MainTabParamList>;
+  /** the level question, asked once of a singer who onboarded before it existed */
+  LevelCheck: undefined;
   /** an ear/voice drill session; guided steps auto-advance the daily lesson */
   EarSession: { exerciseId: string; difficultyId?: string; guided?: boolean };
   /** a staff-practice melody session */
@@ -98,6 +101,19 @@ export type RootStackParamList = {
   LanguageSettings: undefined;
   ManageSubscription: undefined;
   VocalMonitor: undefined;
+  HissExercise: undefined;
+  /** a phrase result as an Instagram-story image (from the results screen) */
+  ShareResult: {
+    title: string;
+    /** "Warm-up · 1 min · Easy" */
+    meta: string;
+    score: number;
+    avgCents: number;
+    rhythm: number;
+    stability: number;
+    notesOnPitch: number;
+    notesTotal: number;
+  };
   VocalRangeSettings: undefined;
   RedetectLow: undefined;
   RedetectHigh: { low: DetectionResult };
@@ -106,6 +122,7 @@ export type RootStackParamList = {
   DevMenu: undefined;
   DevCheckEmail: { email: string; password: string };
   DevMicCalibration: undefined;
+  DevComponents: undefined;
 };
 
 /** Auth screens shown before the user is signed in. */

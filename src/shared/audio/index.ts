@@ -19,3 +19,8 @@ export type { CountIn, CountInOptions } from './sfx';
 /** Where the sound is going — decides whether the interlock is needed at all. */
 export { isPrivateOutput } from './outputRoute';
 export { outputIsPrivate, watchOutputRoute } from './routeWatcher';
+
+/** How late the singer hears the output — Bluetooth headphones only. */
+export { DEFAULT_BLUETOOTH_LATENCY_SEC, MAX_OUTPUT_LATENCY_SEC, resolveOutputLatencySec } from './outputLatency';
+export { currentOutputDevice, outputLatencySec, setCalibratedLatency } from './latencyWatcher';
+export type { OutputDevice } from './latencyWatcher';

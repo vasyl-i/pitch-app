@@ -3,7 +3,7 @@ import { Group, Line, Path, Rect, RoundedRect, Text as SkiaText, vec, type SkFon
 import { blackAlpha, palette, whiteAlpha } from '@/shared/theme';
 import { LABEL_MARGIN, type PianoRollLayout } from './usePianoRollLayout';
 import type { TargetRect } from './useTargetRects';
-import type { BandPaths } from './useTrailPaths';
+import type { BandPaths, GuidePaths } from './useTrailPaths';
 
 const WHITE_KEY_BG = whiteAlpha(0.04);
 const BLACK_KEY_BG = blackAlpha(0.15);
@@ -12,8 +12,6 @@ const BEAT_LINE = whiteAlpha(0.08);
 const BAR_LINE = whiteAlpha(0.18);
 const LABEL = whiteAlpha(0.25);
 const C_LABEL = whiteAlpha(0.45);
-const NOTE = palette.accentSecondary;
-const NOTE_ACTIVE = palette.white;
 
 /**
  * Row stripes, note names and beat lines: fixed for a layout, so memoised —
@@ -61,19 +59,114 @@ export const BeatLines = memo(function BeatLines({ beatLines, H }: { beatLines: 
   );
 });
 
-/** the target notes; re-rendered only when the active note moves */
-export const TargetBlocks = memo(function TargetBlocks({ rects, font, showLabels }: { rects: TargetRect[]; font: SkFont | null; showLabels: boolean }) {
+/** horizontal breathing room inside a note pill, each side */
+const LABEL_PAD = 8;
+/** a pill shorter than this has no room for a label */
+const MIN_LABEL_HEIGHT = 14;
+const PILL = palette.notePill;
+/** an unsung pill: a faint fill inside its outline */
+const PILL_EMPTY = whiteAlpha(0.1);
+const PILL_EMPTY_ACTIVE = whiteAlpha(0.22);
+const PILL_STROKE = 1.5;
+/**
+ * A sung pill's glow: concentric translucent pills, widest and faintest
+ * first. Never a GPU blur — on this canvas blur was the worst frame-rate cost.
+ */
+const SUNG_GLOW = [
+  { spread: 12, opacity: 0.05 },
+  { spread: 8, opacity: 0.08 },
+  { spread: 5, opacity: 0.14 },
+  { spread: 2.5, opacity: 0.22 },
+] as const;
+/** between the note's name and its sound */
+const LABEL_GAP = 6;
+
+/**
+ * The narrowest pill that still holds its note's name and sound side by side
+ * (see TargetBlocks): what the roll widens its notes to, scrolling if need be.
+ */
+export function labelledPillWidth(label: string, syllable: string | null, noteFont: SkFont, sylFont: SkFont | null): number {
+  const noteW = noteFont.measureText(label).width;
+  const sylW = syllable && sylFont ? sylFont.measureText(syllable).width : 0;
+  return LABEL_PAD * 2 + noteW + (sylW ? LABEL_GAP + sylW : 0);
+}
+/** the note's name on a filled pill, where the pill's own colour would vanish */
+const NOTE_NAME_ON_FILL = blackAlpha(0.55);
+
+/**
+ * The target notes as pills; re-rendered only when the active note or the
+ * sung set changes. A note sung well is filled; one not (yet) sung is an
+ * outline over a faint fill. Each pill names its note (small, bold, in the
+ * pill's colour) and the sound to sing it on (white), centred. A pill too
+ * narrow for both keeps the sound: the pitch is already shown by its height,
+ * the syllable is shown nowhere else.
+ */
+export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, noteFont, showLabels }: {
+  rects: TargetRect[];
+  /** the sound to sing ("la", "brr") */
+  font: SkFont | null;
+  /** the font that can draw `text` (Cyrillic syllables need the fallback face) */
+  fontFor: (text: string) => SkFont | null;
+  /** the note's name ("C4"): smaller and bolder, so it never reads as a sound to sing */
+  noteFont: SkFont | null;
+  showLabels: boolean;
+}) {
   return (
     <>
       {rects.map((r, i) => {
-        const color = r.active ? NOTE_ACTIVE : NOTE;
+        const radius = Math.min(r.height, r.width) / 2;
+        const room = r.width - LABEL_PAD * 2;
+        const half = PILL_STROKE / 2;
+        const labelled = showLabels && !!font && r.height >= MIN_LABEL_HEIGHT;
+        const sylFont = labelled && r.syllable ? (fontFor(r.syllable) ?? font) : null;
+        const sylW = sylFont && r.syllable ? sylFont.measureText(r.syllable).width : 0;
+        const noteW = labelled && noteFont ? noteFont.measureText(r.label).width : 0;
+        // both if they fit, else the sound (shown nowhere else), else the name
+        const showBoth = !!sylFont && !!noteFont && noteW + LABEL_GAP + sylW <= room;
+        const showSyl = !!sylFont && (showBoth || sylW <= room);
+        const showNote = !!noteFont && labelled && (showBoth || (!sylFont && noteW <= room));
+        const total = (showNote ? noteW : 0) + (showBoth ? LABEL_GAP : 0) + (showSyl ? sylW : 0);
+        const left = r.x + (r.width - total) / 2;
+        const midY = r.y + r.height / 2;
         return (
           <Group key={i}>
-            {r.active && <RoundedRect x={r.x - 3} y={r.y - 3} width={r.width + 6} height={r.height + 6} r={6} color={NOTE_ACTIVE} opacity={0.1} />}
-            <RoundedRect x={r.x} y={r.y} width={r.width} height={r.height} r={4} color={color} opacity={r.active ? 0.35 : 0.2} />
-            <RoundedRect x={r.x} y={r.y + r.height * 0.25} width={r.width} height={r.height * 0.5} r={3} color={color} opacity={r.active ? 0.55 : 0.3} />
-            {showLabels && font && r.width > 20 && (
-              <SkiaText x={r.x + 5} y={r.y + r.height / 2 + 4} text={r.label} font={font} color={r.active ? whiteAlpha(0.9) : whiteAlpha(0.5)} />
+            {r.sung &&
+              SUNG_GLOW.map(({ spread, opacity }) => (
+                <RoundedRect
+                  key={spread}
+                  x={r.x - spread}
+                  y={r.y - spread}
+                  width={r.width + spread * 2}
+                  height={r.height + spread * 2}
+                  r={radius + spread}
+                  color={PILL}
+                  opacity={opacity}
+                />
+              ))}
+            {r.active && <RoundedRect x={r.x - 4} y={r.y - 4} width={r.width + 8} height={r.height + 8} r={radius + 4} color={PILL} opacity={0.18} />}
+            {/* sung: filled; not yet: a faint fill. Both carry the outline */}
+            <RoundedRect x={r.x} y={r.y} width={r.width} height={r.height} r={radius} color={r.sung ? PILL : r.active ? PILL_EMPTY_ACTIVE : PILL_EMPTY} />
+            <RoundedRect
+              x={r.x + half}
+              y={r.y + half}
+              width={Math.max(0, r.width - PILL_STROKE)}
+              height={Math.max(0, r.height - PILL_STROKE)}
+              r={Math.max(0, radius - half)}
+              color={PILL}
+              style="stroke"
+              strokeWidth={PILL_STROKE}
+            />
+            {showNote && noteFont && (
+              <SkiaText x={left} y={midY + noteFont.getSize() * 0.35} text={r.label} font={noteFont} color={r.sung ? NOTE_NAME_ON_FILL : PILL} />
+            )}
+            {showSyl && sylFont && r.syllable && (
+              <SkiaText
+                x={left + (showNote ? noteW + LABEL_GAP : 0)}
+                y={midY + sylFont.getSize() * 0.35}
+                text={r.syllable}
+                font={sylFont}
+                color={r.sung ? palette.ink : whiteAlpha(0.92)}
+              />
             )}
           </Group>
         );
@@ -81,6 +174,16 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, showLabels
     </>
   );
 });
+
+/** the sung trail in the guide's two colours: green near the note, blue elsewhere */
+export function GuideTrailPaths({ paths }: { paths: GuidePaths }) {
+  return (
+    <>
+      <Path path={paths.far} color={palette.pitchFar} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
+      <Path path={paths.close} color={palette.pitchClose} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
+    </>
+  );
+}
 
 const BANDS: { key: keyof BandPaths; color: string; width: number }[] = [
   { key: 'gray', color: whiteAlpha(0.4), width: 2.5 },

@@ -81,7 +81,8 @@ function makeStore() {
       state.playback = patch;
     },
     setPitch(patch) {
-      state.pitch = patch;
+      // as the real store: an update without a trail keeps the last one
+      state.pitch = patch.trail !== undefined ? patch : { ...patch, trail: state.pitch?.trail };
     },
     addResult(result) {
       state.results.push(result);
@@ -99,38 +100,57 @@ function makeStore() {
   return { state, store };
 }
 
-function setup() {
+/**
+ * A run of `ex`. Most of this file drives the full three-stage run
+ * (demonstration → sing-along → solo); `skipAccompanied` gives the shorter
+ * run the app currently ships (demonstration → solo, see featureFlags).
+ */
+function setup({ ex = exercise, skipAccompanied = false }: { ex?: Exercise; skipAccompanied?: boolean } = {}) {
   const { state, store } = makeStore();
   const now = () => Date.now();
   // the three players the hook builds, with the phrase clock driven by the same
   // mocked wall clock the test advances
-  const demo = createMelodyPlayer(exercise.notes, () => controller.referenceFinished(), { now });
-  const accompaniment = createMelodyPlayer(exercise.notes, () => controller.accompanimentFinished(), {
+  const demo = createMelodyPlayer(ex.notes, () => controller.referenceFinished(), { now });
+  const accompaniment = createMelodyPlayer(ex.notes, () => controller.accompanimentFinished(), {
     now,
     gatesMicrophone: false,
   });
-  const solo = createMelodyPlayer(exercise.notes, () => controller.phraseFinished(), {
+  const solo = createMelodyPlayer(ex.notes, () => controller.phraseFinished(), {
     silent: true,
     leadIn: 0,
     now,
   });
-  const controller = createRunController({ exercise, demo, accompaniment, solo, store, now });
+  const controller = createRunController({ exercise: ex, demo, accompaniment, solo, store, now, skipAccompanied });
   return { state, controller, demo, accompaniment, solo };
 }
 
+/**
+ * Let a stage change finish: stage starts await their `onBeforeStage` hook,
+ * so the switch lands a few microtasks after the timer that triggered it.
+ */
+async function settle() {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
+/** advance the mocked clock, then let whatever it triggered settle */
+async function tick(ms: number) {
+  mock.timers.tick(ms);
+  await settle();
+}
+
 /** feed `count` frames of a steady sung pitch, advancing the clock as we go */
-function sing(controller: ReturnType<typeof setup>['controller'], midi: number, count: number) {
+async function sing(controller: ReturnType<typeof setup>['controller'], midi: number, count: number) {
   for (let i = 0; i < count; i++) {
     controller.onFrame({ frequency: midiToFreq(midi), rms: SINGING_RMS });
-    mock.timers.tick(FRAME_MS);
+    await tick(FRAME_MS);
   }
 }
 
 /** feed `count` frames of a quiet room */
-function silence(controller: ReturnType<typeof setup>['controller'], count: number) {
+async function silence(controller: ReturnType<typeof setup>['controller'], count: number) {
   for (let i = 0; i < count; i++) {
     controller.onFrame({ frequency: null, rms: QUIET_RMS });
-    mock.timers.tick(FRAME_MS);
+    await tick(FRAME_MS);
   }
 }
 
@@ -142,25 +162,26 @@ function silence(controller: ReturnType<typeof setup>['controller'], count: numb
  * stages that grade nothing, so a run driven by ticks alone would meet the
  * singer with no idea what the room sounds like.
  */
-function reachAccompanied(controller: ReturnType<typeof setup>['controller']) {
+async function reachAccompanied(controller: ReturnType<typeof setup>['controller']) {
   controller.startRun();
-  silence(controller, PLAYBACK_MS / FRAME_MS);
-  silence(controller, DEMO_GAP_MS / FRAME_MS);
-  silence(controller, LEAD_IN_MS / FRAME_MS);
+    await settle();
+  await silence(controller, PLAYBACK_MS / FRAME_MS);
+  await silence(controller, DEMO_GAP_MS / FRAME_MS);
+  await silence(controller, LEAD_IN_MS / FRAME_MS);
 }
 
 /** sing the whole phrase over the guide and let stage 2 close out */
-function performAccompanied(controller: ReturnType<typeof setup>['controller'], offset = 0) {
-  sing(controller, 60 + offset, NOTE_FRAMES);
-  sing(controller, 62 + offset, NOTE_FRAMES);
-  sing(controller, 64 + offset, NOTE_FRAMES);
+async function performAccompanied(controller: ReturnType<typeof setup>['controller'], offset = 0) {
+  await sing(controller, 60 + offset, NOTE_FRAMES);
+  await sing(controller, 62 + offset, NOTE_FRAMES);
+  await sing(controller, 64 + offset, NOTE_FRAMES);
   // the accompaniment's own end timer closes the stage
-  mock.timers.tick(PLAYBACK_MS);
+  await tick(PLAYBACK_MS);
 }
 
 /** carry a completed stage 2 through the praise beat into the solo stage */
-function reachSolo(controller: ReturnType<typeof setup>['controller']) {
-  mock.timers.tick(TRANSITION_MS);
+async function reachSolo(controller: ReturnType<typeof setup>['controller']) {
+  await tick(TRANSITION_MS);
 }
 
 beforeEach(() => {
@@ -170,12 +191,13 @@ beforeEach(() => {
 });
 
 describe('stage 1 — listen', () => {
-  it('animates the staff while the reference plays', () => {
+  it('animates the staff while the reference plays', async () => {
     const { state, controller } = setup();
     controller.startRun();
+    await settle();
     assert.equal(state.status, 'listen');
 
-    mock.timers.tick(LEAD_IN_MS + 1200);
+    await tick(LEAD_IN_MS + 1200);
 
     assert.ok(state.playback, 'the playhead must move during the demonstration');
     assert.ok(state.playback!.position > 0, 'position should have advanced past the lead-in');
@@ -183,12 +205,13 @@ describe('stage 1 — listen', () => {
     assert.equal(state.playback!.currentTargetMidi, 62);
   });
 
-  it('ignores the microphone completely', () => {
+  it('ignores the microphone completely', async () => {
     const { state, controller } = setup();
     controller.startRun();
+    await settle();
 
     // even if the mic somehow hears something during the demonstration
-    sing(controller, 60, 60);
+    await sing(controller, 60, 60);
 
     assert.equal(state.pitch, null, 'no live pitch during the demonstration');
     assert.equal(state.results.length, 0, 'no notes graded');
@@ -197,56 +220,57 @@ describe('stage 1 — listen', () => {
 });
 
 describe('stage 2 — sing with accompaniment', () => {
-  it('follows the demonstration automatically', () => {
+  it('follows the demonstration automatically', async () => {
     const { state, controller } = setup();
     controller.startRun();
-    mock.timers.tick(PLAYBACK_MS);
+    await settle();
+    await tick(PLAYBACK_MS);
     assert.equal(state.status, 'listen', 'still demonstrating until the gap elapses');
 
-    mock.timers.tick(DEMO_GAP_MS);
+    await tick(DEMO_GAP_MS);
     assert.equal(controller.stage, 'accompanied');
     assert.equal(state.status, 'accompanied');
   });
 
-  it('grades the singer while the guide plays', () => {
+  it('grades the singer while the guide plays', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
+    await reachAccompanied(controller);
 
-    sing(controller, 60, NOTE_FRAMES);
-    sing(controller, 62, NOTE_FRAMES);
+    await sing(controller, 60, NOTE_FRAMES);
+    await sing(controller, 62, NOTE_FRAMES);
 
     assert.ok(state.pitch?.liveMidi != null, 'live pitch must be published while the guide plays');
     assert.ok(state.results.length >= 1, `expected graded notes, got ${state.results.length}`);
     assert.equal(state.results[0].verdict, 'perfect');
   });
 
-  it('is clocked by the guide, not by the singer’s first note', () => {
+  it('is clocked by the guide, not by the singer’s first note', async () => {
     // stage 3 waits for a vocal onset; stage 2 must not — the accompaniment is
     // the clock and the singer follows it
     const { state, controller } = setup();
-    reachAccompanied(controller);
+    await reachAccompanied(controller);
 
-    silence(controller, 60);
+    await silence(controller, 60);
 
     assert.ok(state.playback!.position > 0, 'the phrase advances even before anyone sings');
   });
 
-  it('scores the assisted pass separately from the unaided one', () => {
+  it('scores the assisted pass separately from the unaided one', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
 
     assert.ok(state.accompaniedSummary, 'the assisted pass must produce its own summary');
     assert.equal(state.summary, null, 'but not the run’s headline result');
     assert.equal(state.status, 'transition');
   });
 
-  it('ends the run rather than scoring a room that never sang', () => {
+  it('ends the run rather than scoring a room that never sang', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
+    await reachAccompanied(controller);
 
-    silence(controller, 300);
-    mock.timers.tick(PLAYBACK_MS);
+    await silence(controller, 300);
+    await tick(PLAYBACK_MS);
 
 
     assert.equal(state.status, 'no-input');
@@ -256,38 +280,39 @@ describe('stage 2 — sing with accompaniment', () => {
 });
 
 describe('stage 3 — sing independently', () => {
-  it('starts after the praise beat, waiting for a voice', () => {
+  it('starts after the praise beat, its playhead already moving', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
     assert.equal(state.status, 'transition');
 
-    reachSolo(controller);
+    await reachSolo(controller);
     assert.equal(controller.stage, 'solo');
-    assert.equal(state.status, 'listening');
+    // the timeline runs from the start, so the singer sees the first note coming
+    assert.equal(state.status, 'running');
   });
 
-  it('stays put and scores nothing when the singer stays silent', () => {
+  it('scores nothing while the singer stays silent', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
 
-    silence(controller, 200);
+    await silence(controller, 60);
 
-    assert.equal(state.status, 'listening');
+    assert.equal(state.status, 'running');
     assert.equal(state.results.length, 0);
     assert.equal(state.summary, null);
   });
 
-  it('starts its clock on the singer’s first note', () => {
+  it('starts its clock on the singer’s first note', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
 
-    silence(controller, 50);
-    sing(controller, 60, 20);
+    await silence(controller, 50);
+    await sing(controller, 60, 20);
 
     assert.equal(state.status, 'running');
     assert.ok(state.pitch?.liveMidi != null, 'singing must produce a live note');
@@ -295,24 +320,26 @@ describe('stage 3 — sing independently', () => {
     assert.equal(state.playback!.activeNote, 0, 'the first target note is active');
   });
 
-  it('records the raw detector pitch, with no smoothing lag', () => {
+  it('records the raw detector pitch, with no smoothing lag', async () => {
     // The scoring path must see exactly what the detector reported. A pitch
     // smoother used to sit between the two; on a moving pitch its group delay
     // showed up as error, which is why it was removed. A rising ramp makes any
     // residual lag obvious: every trail entry must be a pitch that was actually
     // fed, never a filtered value in between.
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
-    silence(controller, 50);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
+    await silence(controller, 50);
 
-    sing(controller, 60, 10);
+    await sing(controller, 60, 10);
     const ramp = [60.1, 60.2, 60.3, 60.4, 60.5, 60.6, 60.7, 60.8];
     for (const midi of ramp) {
       controller.onFrame({ frequency: midiToFreq(midi), rms: SINGING_RMS });
-      mock.timers.tick(FRAME_MS);
+      await tick(FRAME_MS);
     }
+    // hold the top of the ramp, so a trail update publishes all of it
+    await sing(controller, ramp[ramp.length - 1], 10);
 
     const trail = state.pitch?.trail ?? [];
     const rampEntries = trail.filter((p) => p.midi > 60.05);
@@ -325,39 +352,39 @@ describe('stage 3 — sing independently', () => {
     }
   });
 
-  it('drops a single-frame octave error but keeps the singing around it', () => {
+  it('drops a single-frame octave error but keeps the singing around it', async () => {
     // The detector's stray readings (an octave off for a frame or two, common
     // over speaker playback) are rejected by the jump guard before scoring.
     // Nothing is smoothed: every frame that does get through is a pitch that
     // was actually detected, unaltered (see the ramp test above).
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
-    silence(controller, 50);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
+    await silence(controller, 50);
 
-    sing(controller, 60, 10);
+    await sing(controller, 60, 10);
     const blip = 72; // an octave up for exactly one frame
     controller.onFrame({ frequency: midiToFreq(blip), rms: SINGING_RMS });
-    mock.timers.tick(FRAME_MS);
-    sing(controller, 60, 10); // carry on, so a UI tick publishes the trail
+    await tick(FRAME_MS);
+    await sing(controller, 60, 10); // carry on, so a UI tick publishes the trail
 
     const trail = state.pitch?.trail ?? [];
     assert.ok(!trail.some((p) => Math.abs(p.midi - blip) < 1e-9), 'the octave blip must not reach the pitch path');
     assert.ok(trail.filter((p) => p.midi === 60).length >= 10, 'the sung note around it must be kept');
   });
 
-  it('reflects wrong notes rather than the reference', () => {
+  it('reflects wrong notes rather than the reference', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
 
-    silence(controller, 50);
+    await silence(controller, 50);
     // sing a third above every target
-    sing(controller, 64, NOTE_FRAMES);
-    sing(controller, 66, NOTE_FRAMES);
-    sing(controller, 68, NOTE_FRAMES);
+    await sing(controller, 64, NOTE_FRAMES);
+    await sing(controller, 66, NOTE_FRAMES);
+    await sing(controller, 68, NOTE_FRAMES);
 
     assert.ok(state.results.length >= 2);
     assert.ok(
@@ -368,17 +395,17 @@ describe('stage 3 — sing independently', () => {
 });
 
 describe('results', () => {
-  it('reports the unaided pass alongside a comparison of both attempts', () => {
+  it('reports the unaided pass alongside a comparison of both attempts', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
-    reachSolo(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
+    await reachSolo(controller);
 
-    silence(controller, 50);
-    sing(controller, 60, NOTE_FRAMES);
-    sing(controller, 62, NOTE_FRAMES);
-    sing(controller, 64, NOTE_FRAMES);
-    mock.timers.tick(PLAYBACK_MS);
+    await silence(controller, 50);
+    await sing(controller, 60, NOTE_FRAMES);
+    await sing(controller, 62, NOTE_FRAMES);
+    await sing(controller, 64, NOTE_FRAMES);
+    await tick(PLAYBACK_MS);
 
     assert.equal(state.status, 'finished');
     assert.ok(state.summary, 'the unaided pass is the headline result');
@@ -392,13 +419,13 @@ describe('results', () => {
     );
   });
 
-  it('does not carry stage 2’s verdicts into stage 3', () => {
+  it('does not carry stage 2’s verdicts into stage 3', async () => {
     const { state, controller } = setup();
-    reachAccompanied(controller);
-    performAccompanied(controller);
+    await reachAccompanied(controller);
+    await performAccompanied(controller);
     assert.ok(state.results.length > 0, 'stage 2 graded something');
 
-    reachSolo(controller);
+    await reachSolo(controller);
 
     assert.equal(state.results.length, 0, 'the unaided pass starts from a clean staff');
     assert.equal(state.pitch, null);
@@ -406,32 +433,133 @@ describe('results', () => {
 });
 
 describe('pipeline separation', () => {
-  it('never writes a pitch from playback', () => {
+  it('never writes a pitch from playback', async () => {
     // the whole demonstration runs its ticker; not one frame of it may appear
     // as a detected pitch, a verdict or a score
     const { state, controller } = setup();
     controller.startRun();
-    mock.timers.tick(PLAYBACK_MS);
+    await settle();
+    await tick(PLAYBACK_MS);
 
     assert.ok(state.playback, 'playback moved the playhead');
     assert.equal(state.pitch, null, 'playback must never write the pitch channel');
     assert.equal(state.results.length, 0);
   });
 
-  it('sounds the guide and grades the singer at the same time', () => {
+  it('sounds the guide and grades the singer at the same time', async () => {
     // the whole point of stage 2: audible accompaniment driving the animation
     // while microphone frames drive the pitch, verdicts and score
     const { state, controller, accompaniment } = setup();
-    reachAccompanied(controller);
+    await reachAccompanied(controller);
 
     assert.ok(accompaniment.playing, 'the guide must be sounding');
     assert.equal(referenceContaminates(), false, 'and must not gate the mic it sings over');
 
-    sing(controller, 60, NOTE_FRAMES);
-    sing(controller, 62, NOTE_FRAMES);
+    await sing(controller, 60, NOTE_FRAMES);
+    await sing(controller, 62, NOTE_FRAMES);
 
     assert.ok(state.playback!.position > 0, 'playback animates the staff');
     assert.ok(state.pitch?.liveMidi != null, 'the mic publishes live pitch');
     assert.ok(state.results.length >= 1, 'and the singer is graded');
+  });
+});
+
+describe('a stage that cannot begin', () => {
+  it('reports the failure and stays put instead of starting the stage', async () => {
+    const { state, store } = makeStore();
+    const now = () => Date.now();
+    const failures: unknown[] = [];
+    const denied = new Error('mic denied');
+    const demo = createMelodyPlayer(exercise.notes, () => controller.referenceFinished(), { now });
+    const accompaniment = createMelodyPlayer(exercise.notes, () => controller.accompanimentFinished(), { now, gatesMicrophone: false });
+    const solo = createMelodyPlayer(exercise.notes, () => controller.phraseFinished(), { silent: true, leadIn: 0, now });
+    const controller = createRunController({
+      exercise,
+      demo,
+      accompaniment,
+      solo,
+      store,
+      now,
+      // the mic is only needed from the sing-along on
+      skipAccompanied: false,
+      onBeforeStage: (stage) => (stage === 'accompanied' ? Promise.reject(denied) : undefined),
+      onStageFailed: (err) => failures.push(err),
+    });
+
+    controller.startRun();
+    await settle();
+    await tick(PLAYBACK_MS);
+    // the gap, then the rejected hook
+    await tick(DEMO_GAP_MS);
+
+    assert.deepEqual(failures, [denied]);
+    assert.ok(!state.statuses.includes('accompanied'), 'the sing-along must not start without its hook');
+  });
+});
+
+describe('the shipped run — demonstration straight to solo', () => {
+  it('goes from the demonstration to the praise beat to the solo pass', async () => {
+    const { state, controller } = setup({ skipAccompanied: true });
+    controller.startRun();
+    await settle();
+    assert.equal(state.status, 'listen');
+
+    await silence(controller, PLAYBACK_MS / FRAME_MS);
+    await silence(controller, DEMO_GAP_MS / FRAME_MS);
+    assert.equal(controller.stage, 'transition', 'no sing-along between');
+    assert.ok(!state.statuses.includes('accompanied'));
+
+    await reachSolo(controller);
+    assert.equal(controller.stage, 'solo');
+    assert.equal(state.status, 'running');
+  });
+
+  it('scores the solo pass on its own, with nothing to compare it to', async () => {
+    const { state, controller } = setup({ skipAccompanied: true });
+    controller.startRun();
+    await settle();
+    await silence(controller, (PLAYBACK_MS + DEMO_GAP_MS) / FRAME_MS);
+    await reachSolo(controller);
+
+    await silence(controller, 50);
+    await sing(controller, 60, NOTE_FRAMES);
+    await sing(controller, 62, NOTE_FRAMES);
+    await sing(controller, 64, NOTE_FRAMES);
+    await tick(PLAYBACK_MS);
+
+    assert.equal(state.status, 'finished');
+    assert.ok(state.summary, 'the solo pass is the result');
+    assert.equal(state.accompaniedSummary, null);
+    assert.equal(state.comparison, null);
+  });
+});
+
+describe('a lip trill’s dropouts', () => {
+  const trill: Exercise = { ...exercise, id: 'test-trill', category: 'sovt' };
+
+  /** sing into the solo pass, then lose the voice for `gapFrames` frames */
+  async function dropout(ex: Exercise, gapFrames: number) {
+    const { state, controller } = setup({ ex, skipAccompanied: true });
+    controller.startRun();
+    await settle();
+    await silence(controller, (PLAYBACK_MS + DEMO_GAP_MS) / FRAME_MS);
+    await reachSolo(controller);
+    await silence(controller, 50);
+    await sing(controller, 60, 20);
+    assert.ok(state.pitch?.liveMidi != null, 'singing shows a live pitch');
+    await silence(controller, gapFrames);
+    return state.pitch?.liveMidi ?? null;
+  }
+
+  it('keep the live pitch through a short gap on a lip trill', async () => {
+    assert.ok((await dropout(trill, 8)) !== null, 'a ~100ms dropout must not blank the dot');
+  });
+
+  it('still clear the live pitch once the voice has really stopped', async () => {
+    assert.equal(await dropout(trill, 30), null, 'a ~360ms silence is the end of the note');
+  });
+
+  it('blank the live pitch at once on ordinary singing', async () => {
+    assert.equal(await dropout(exercise, 8), null);
   });
 });

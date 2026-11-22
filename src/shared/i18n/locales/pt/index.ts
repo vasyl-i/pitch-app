@@ -1,6 +1,7 @@
 import type { PtLocaleShape } from '../../types';
 import type { en } from '../en';
 import { auth } from './auth';
+import { breath } from './breath';
 import { common, nav } from './common';
 import { earTraining } from './earTraining';
 import { exercise } from './exercise';
@@ -23,6 +24,7 @@ export { ptContent } from './content';
 
 export const pt: PtLocaleShape<typeof en> = {
   auth,
+  breath,
   common,
   nav,
   earTraining,

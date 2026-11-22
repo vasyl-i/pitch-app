@@ -7,6 +7,7 @@ import { useEntitlement, usePaywall, usePremiumStatus } from '@/features/subscri
 import { categoryColors } from '@/shared/theme';
 
 export type LibraryItem =
+  | { kind: 'breath'; id: string; color: string; locked: false }
   | { kind: 'drill'; id: string; drill: ExerciseDefinition; color: string; locked: boolean }
   | { kind: 'melody'; id: string; exercise: Exercise; color: string; locked: boolean };
 
@@ -28,7 +29,7 @@ const premiumIds = (kind: 'ear' | 'melody') =>
  * locked for this user and its icon colour (one per row, cycling in order
  * down the page).
  */
-export function useExerciseLibrary(drillsLabel: string) {
+export function useExerciseLibrary(drillsLabel: string, breathLabels: { label: string; tagline: string }) {
   const sessions = useProgressStore((s) => s.sessions);
   const best = useMemo(() => bestScores(sessions), [sessions]);
   const { isPremium } = usePremiumStatus();
@@ -40,6 +41,16 @@ export function useExerciseLibrary(drillsLabel: string) {
     const premiumMelody = premiumIds('melody');
     let colorIndex = 0;
     const nextColor = () => categoryColors[colorIndex++ % categoryColors.length];
+
+    // the long "sss" opens the library, as it opens a voice lesson; free, and
+    // not a lesson activity, so it has no add-to-plan
+    const breath: LibrarySection = {
+      key: 'breath',
+      label: breathLabels.label,
+      tagline: breathLabels.tagline,
+      allLocked: false,
+      data: [{ kind: 'breath', id: 'breath-sss', color: nextColor(), locked: false }],
+    };
 
     const drills: LibrarySection = {
       key: 'ear-drills',
@@ -78,9 +89,9 @@ export function useExerciseLibrary(drillsLabel: string) {
         },
       ];
     });
-    return [drills, ...categories];
-  // drillsLabel is translated, so the list also rebuilds on a language switch
-  }, [isPremium, advancedUnlocked, drillsLabel]);
+    return [breath, drills, ...categories];
+  // the labels are translated, so the list also rebuilds on a language switch
+  }, [isPremium, advancedUnlocked, drillsLabel, breathLabels.label, breathLabels.tagline]);
 
   return { sections: library, best, isPremium, openPaywall };
 }

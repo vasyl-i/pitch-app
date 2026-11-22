@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { NoteOutcome, OutcomeStatus, RoundScore } from '@/features/ear-training';
-import { PremiumGate } from '@/features/subscription';
+import { PremiumGate, useEntitlement } from '@/features/subscription';
 import { AppText, Button, Card } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
+import { noteOffsetWords, offPitchWords } from '@/shared/lib/pitchWords';
 import { MelodyOverlay } from '../MelodyOverlay';
 
 const STATUS_GLYPH: Record<OutcomeStatus, string> = { hit: '✓', close: '~', missing: '·', extra: '+', wrong: '✕' };
@@ -18,14 +19,17 @@ const STATUS_COLOR: Record<OutcomeStatus, string> = {
 /** an opened round: target vs sung, per-note detail, the pitch overlay (Premium), and replaying the answer */
 export function RoundDetails({ round, onReplay }: { round: RoundScore; onReplay: () => void }) {
   const { t } = useTranslation();
+  const precise = useEntitlement('precise-pitch-numbers');
   return (
     <View style={styles.details}>
       <View style={styles.lines}>
         <AppText variant="caption">{t('session.results.target', { value: round.expected })}</AppText>
         <AppText variant="caption">{t('session.results.you', { value: round.actual })}</AppText>
-        {round.avgCents !== null && <AppText variant="caption">{t('session.results.deviation', { cents: round.avgCents })}</AppText>}
+        {round.avgCents !== null && (
+          <AppText variant="caption">{precise ? t('session.results.deviation', { cents: round.avgCents }) : offPitchWords(round.avgCents)}</AppText>
+        )}
       </View>
-      {round.notes && round.notes.length > 0 && <NoteRows notes={round.notes} />}
+      {round.notes && round.notes.length > 0 && <NoteRows notes={round.notes} precise={precise} />}
       {round.overlay && (
         <PremiumGate feature="performance-overlay" source="performance-overlay" fallback={(openPaywall) => <LockedOverlay onPress={openPaywall} />}>
           <MelodyOverlay target={round.overlay.target} sung={round.overlay.sung} />
@@ -36,7 +40,7 @@ export function RoundDetails({ round, onReplay }: { round: RoundScore; onReplay:
   );
 }
 
-function NoteRows({ notes }: { notes: NoteOutcome[] }) {
+function NoteRows({ notes, precise }: { notes: NoteOutcome[]; precise: boolean }) {
   const { t } = useTranslation();
   const detail = (n: NoteOutcome) =>
     n.status === 'missing'
@@ -45,7 +49,9 @@ function NoteRows({ notes }: { notes: NoteOutcome[] }) {
         ? t('session.results.extra')
         : n.cents === null
           ? ''
-          : `${n.cents > 0 ? '+' : ''}${n.cents}¢`;
+          : precise
+            ? `${n.cents > 0 ? '+' : ''}${n.cents}¢`
+            : noteOffsetWords(n.cents);
   return (
     <View style={styles.notes}>
       {notes.map((n, i) => (

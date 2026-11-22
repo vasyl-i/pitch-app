@@ -10,9 +10,9 @@ import { useLessonSessionStore } from '@/features/learning';
 import type { TodayExerciseStat } from '@/features/progress';
 import { AppText } from '@/shared/ui';
 import { spacing } from '@/shared/theme';
-import { useTranslation } from '@/shared/i18n';
+import { formatApproxDuration, useTranslation } from '@/shared/i18n';
 import { todayColor } from '../todayPalette';
-import { ExerciseRow } from './ExerciseRow';
+import { ExerciseRow, stepSeconds } from './ExerciseRow';
 import { PillButton } from './PillButton';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
@@ -62,7 +62,8 @@ export function TodayExerciseList({
                     {t('home.plan.title')}
                 </AppText>
                 <AppText variant="small" weight="medium" color={todayColor.inkSecondary}>
-                    {doneCount}/{steps.length}
+                    {/* the day's average total, not the sum of rounded rows */}
+                    {steps.length > 0 ? `${doneCount}/${steps.length} · ${formatApproxDuration(steps.reduce((sum, s) => sum + stepSeconds(s), 0))}` : `${doneCount}/${steps.length}`}
                 </AppText>
             </View>
             </Animated.View>
@@ -80,9 +81,8 @@ export function TodayExerciseList({
                     </AppText>
                 ) : (
                     steps.map((step, i) => (
-                        <Animated.View entering={FadeInRight.delay(delay + 300 + (100 * (i + 1)))}>
+                        <Animated.View key={step.slot} entering={FadeInRight.delay(delay + 300 + (100 * (i + 1)))}>
                             <ExerciseRow
-                                key={step.slot}
                                 step={step}
                                 status={statusOf(step)}
                                 index={i}

@@ -51,5 +51,16 @@ export const session = {
     unlockTitle: 'Unlock all exercises',
     unlockBody: 'Get unlimited access to everything you need to improve your voice',
     seeProgress: 'See my progress',
+    share: 'Share my progress',
+    shareAction: 'Share',
+    shareTagline: 'Learning to sing in tune, one day at a time.',
+    shareFailed: 'Sharing is not available right now',
+  },
+  firstDay: {
+    leaveTitle: 'Are you sure?',
+    leaveMessage_one: 'Only {{count}} step left to detect your level and build your weekly plan.',
+    leaveMessage_other: 'Only {{count}} steps left to detect your level and build your weekly plan.',
+    keepGoing: 'Keep going',
+    leave: 'Leave',
   },
 } as const;

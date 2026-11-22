@@ -1,28 +1,35 @@
 import { StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
 import {
   cuesStartingNote,
-  LiveReadout,
   MicGlow,
-  PianoKeyboard,
   PracticeCanvas,
   speedLevelsFor,
   useHapticMetronome,
+  useListenIntro,
   useSpeedStore,
   useStaffSession,
   useStaffStore,
+  sungWell,
 } from '@/features/staff-practice';
-import { AppText, Button, Screen } from '@/shared/ui';
-import { palette, spacing } from '@/shared/theme';
+import { Button, Screen } from '@/shared/ui';
+import { spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import { StageTransition } from '../StageTransition';
 import { useRunRecording } from './useRunRecording';
-import { useStagePrompt } from './useStagePrompt';
+import { useListenPrompt } from './useListenPrompt';
 import { useRunActions } from './useRunActions';
 import { useRunContext } from './useRunContext';
 import type { StaffSessionProps } from './types';
 import { SessionHeader } from './SessionHeader';
-import { TempoControls } from './TempoControls';
-import { NoInputOverlay, Overlay, RoundSummaryOverlay } from './RunOverlays';
+import { useRunProgress } from './useRunProgress';
+import { PracticeSettingsSheet } from './PracticeSettingsSheet';
+import { estimateMinutes, useExerciseMeta } from '../exerciseMeta';
+import { ErrorOverlay, NoInputOverlay, Overlay, RoundSummaryOverlay } from './RunOverlays';
+import { detectingLevel, useLessonSessionStore, useLevelStore } from '@/features/learning';
+import { LevelResultCard } from '../LevelResultCard';
+import { advanceAfterStep } from '../../session/lessonFlow';
+import { firstDayResult, onLastFirstDayStep } from '../../session/firstDay';
 
 
 /** one run of one key: preview, sing-along, solo, and its result */
@@ -35,6 +42,7 @@ export function StaffSession(p: StaffSessionProps) {
 
   const status = useStaffStore((s) => s.status);
   const errorMessage = useStaffStore((s) => s.errorMessage);
+  const errorMicDenied = useStaffStore((s) => s.errorMicDenied);
   const lastRound = p.round >= p.rounds - 1;
   const { summary } = useRunRecording({
     exercise: p.exercise,
@@ -45,33 +53,45 @@ export function StaffSession(p: StaffSessionProps) {
     onRoundRecorded: p.onRoundRecorded,
     partialSummary: p.whole ? partialSummary : undefined,
   });
-  const prompt = useStagePrompt(keyLabel, p.keyChange, p.loop);
+  const listenPrompt = useListenPrompt(keyLabel, p.keyChange);
+  // the "listen" card, like the "your turn" one; a whole song has no preview
+  const listenIntro = useListenIntro(p.rate, !p.whole);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const progress = useRunProgress(p.exercise, p.whole);
+  const meta = useExerciseMeta(p.exercise, estimateMinutes(p.exercise, p.rate, p.rounds, p.whole));
   const actions = useRunActions({ navigation: p.navigation, guided: p.guided, lastRound, restart, nextRound: p.onRoundDone });
 
+  // a not-sure singer's last first-day exercise ends on their level, not its score
+  const measuring = useLevelStore((s) => p.guided && detectingLevel(s));
+  const completedCount = useLessonSessionStore((s) => s.completedSlots.length);
+  const levelResult = useMemo(
+    () => (summary && measuring && lastRound && onLastFirstDayStep() ? firstDayResult(p.exercise.id, summary.score) : null),
+    // completedCount: the step list it reads is in another store
+    [summary, measuring, lastRound, p.exercise.id, completedCount], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   const canvasRunning = status === 'running' || status === 'listen' || status === 'accompanied';
-  const showOverlay = status === 'error' || status === 'no-input' || status === 'transition' || !!summary;
-  const previewing = status === 'listen';
-  const midis = p.exercise.notes.map((n) => n.midi);
+  const showOverlay = status === 'error' || status === 'no-input' || status === 'transition' || listenIntro || !!summary;
+  const previewing = status === 'listen' && !listenIntro;
 
   return (
     <Screen overlay={status === 'accompanied' || status === 'running' ? <MicGlow /> : undefined}>
-      {!summary && <SessionHeader title={p.exercise.title} context={headerLine} bpm={p.exercise.bpm} rate={p.rate} onBack={p.navigation.goBack} />}
+      {!summary && (
+        <SessionHeader
+          title={p.exercise.title}
+          context={headerLine}
+          bpm={p.exercise.bpm}
+          rate={p.rate}
+          progress={progress}
+          onBack={p.navigation.goBack}
+          onSettings={() => setSettingsOpen(true)}
+        />
+      )}
 
       {/* Canvas stays mounted across all stages so the Skia clock and layout
           are always warm — remounting causes a layout + offset-init delay that
           desyncs audio from the playhead. Overlay cards cover it when needed. */}
-      <View style={[styles.stage, !canvasRunning && styles.hidden]} pointerEvents={showOverlay ? 'none' : 'auto'}>
-        <View style={[styles.readout, showOverlay && styles.hidden]}>
-          <LiveReadout showHz={p.showHz} />
-        </View>
-        <View style={[styles.prompt, showOverlay && styles.hidden]}>
-          <AppText variant="label" center>
-            {prompt.title}
-          </AppText>
-          <AppText variant="caption" center>
-            {prompt.subtitle}
-          </AppText>
-        </View>
+      <View style={[styles.stage, (!canvasRunning || listenIntro) && styles.hidden]} pointerEvents={showOverlay ? 'none' : 'auto'}>
         <View style={styles.canvas}>
           <PracticeCanvas
             targets={p.exercise.notes}
@@ -85,48 +105,82 @@ export function StaffSession(p: StaffSessionProps) {
           />
         </View>
 
-        {!showOverlay && (
-          <>
-            <TempoControls
-              visible={previewing}
-              bpm={p.exercise.bpm}
-              levels={speedLevelsFor(p.exercise.notes)}
-              rate={p.rate}
-              onRate={p.setRate}
-              premium={p.premium}
-              onLocked={p.onLockedSpeed}
-              direction={p.direction}
-              onDirection={p.setDirection}
-            />
-            <PianoKeyboard lowMidi={p.ladderSpan?.low ?? Math.min(...midis)} highMidi={p.ladderSpan?.high ?? Math.max(...midis)} />
-            <Button title={t('staff.restart')} variant="ghost" onPress={restart} style={styles.restart} />
-            {/* always laid out, only shown during the preview, so the canvas above never resizes */}
-            <Button
-              title={t('staff.skipPreview')}
-              variant="transparent"
-              onPress={skipListen}
-              disabled={!previewing}
-              pointerEvents={previewing ? 'auto' : 'none'}
-              style={[styles.skip, !previewing && styles.hidden]}
-            />
-          </>
+        {/* pinned to the bottom, one row high: Skip preview joins Restart
+            while the preview plays, so the canvas above never resizes. Laid
+            out under the listen card too (the stage is hidden then), so the
+            canvas has its final size before it first shows */}
+        {(!showOverlay || listenIntro) && (
+          <View style={styles.actions}>
+            <Button title={t('staff.restart')} variant="ghost" onPress={restart} style={styles.action} />
+            {previewing && <Button title={t('staff.skipPreview')} variant="ghost" onPress={skipListen} style={styles.action} />}
+          </View>
         )}
       </View>
 
-      {status === 'error' && (
+      <PracticeSettingsSheet
+        visible={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        bpm={p.exercise.bpm}
+        levels={speedLevelsFor(p.exercise.notes)}
+        rate={p.rate}
+        onRate={p.setRate}
+        premium={p.premium}
+        onLocked={p.onLockedSpeed}
+        direction={p.direction}
+        onDirection={p.setDirection}
+      />
+
+      {status === 'error' && <ErrorOverlay message={errorMessage} micDenied={errorMicDenied} onRetry={restart} exits={actions.noInputExits} />}
+      {status === 'no-input' && <NoInputOverlay onRetry={restart} exits={actions.noInputExits} />}
+      {listenIntro && (
         <Overlay>
-          <AppText variant="body" color={palette.danger} center>
-            {errorMessage}
-          </AppText>
+          <StageTransition title={listenPrompt.title} body={listenPrompt.body} />
         </Overlay>
       )}
-      {status === 'no-input' && <NoInputOverlay onRetry={restart} exits={actions.noInputExits} />}
       {status === 'transition' && (
         <Overlay>
-          <StageTransition startingNote={cuesStartingNote(p.exercise)} />
+          <StageTransition
+            title={t('staff.transition.title')}
+            body={cuesStartingNote(p.exercise) ? t('staff.transition.firstNote') : t('staff.transition.onYourOwn')}
+          />
         </Overlay>
       )}
-      {summary && <RoundSummaryOverlay summary={summary} roundLabel={roundLabel} {...actions.summary} />}
+      {summary && levelResult && (
+        <Overlay>
+          <LevelResultCard
+            level={levelResult.level}
+            title={p.exercise.title}
+            meta={meta}
+            onSave={() => {
+              useLevelStore.getState().setDetected(levelResult.level);
+              advanceAfterStep(p.navigation);
+            }}
+            onTryAgain={restart}
+            onClose={actions.summary.onClose}
+          />
+        </Overlay>
+      )}
+      {summary && !levelResult && (
+        <RoundSummaryOverlay
+          summary={summary}
+          roundLabel={roundLabel}
+          title={p.exercise.title}
+          meta={meta}
+          {...actions.summary}
+          onShare={() =>
+            p.navigation.navigate('ShareResult', {
+              title: p.exercise.title,
+              meta,
+              score: summary.score,
+              avgCents: summary.avgCents,
+              rhythm: summary.rhythm,
+              stability: summary.stability,
+              notesOnPitch: summary.results.filter(sungWell).length,
+              notesTotal: p.exercise.notes.length,
+            })
+          }
+        />
+      )}
     </Screen>
   );
 }
@@ -137,10 +191,7 @@ const WHOLE_SONG_WINDOW_SEC = 10;
 const styles = StyleSheet.create({
   stage: { flex: 1 },
   hidden: { opacity: 0 },
-  readout: { marginTop: spacing.md },
-  // fixed height so the staff below doesn't shift as the copy changes
-  prompt: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg },
   canvas: { flex: 1, marginVertical: spacing.md },
-  restart: { marginTop: spacing.md },
-  skip: { marginTop: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1, paddingHorizontal: spacing.md },
 });

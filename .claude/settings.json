@@ -1,0 +1,40 @@
+{
+  "enabledPlugins": {
+    "vercel@claude-plugins-official": false,
+    "ableton-live@ableton-live-mcp": false,
+    "phantom@phantom": false,
+    "figma@claude-plugins-official": false,
+    "marketing-skills@marketingskills": false,
+    "marketing@knowledge-work-plugins": false,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false,
+    "figma@knowledge-work-plugins": false,
+    "design@knowledge-work-plugins": false,
+    "cowork-plugin-management@knowledge-work-plugins": false
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/check-rules.mjs --hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(./assets/lottie/**)",
+      "Read(./benchmark-corpus/**)",
+      "Read(./package-lock.json)",
+      "Read(./docs/prototypes/**)",
+      "Read(./.playwright-mcp/**)",
+      "Read(./.expo/**)",
+      "Read(./ios/Pods/**)",
+      "Read(./node_modules/**)"
+    ]
+  }
+}

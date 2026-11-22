@@ -19,6 +19,8 @@ import {
   MAX_RELIABLE_F0,
   isReliableF0,
   CLARITY_MIN_RELIABLE,
+  GATED_WINDOW,
+  type YinOptions,
 } from '../lib/yin';
 import {
   ANALYSIS_RATE,
@@ -37,6 +39,8 @@ import {
   tone,
   whisper,
   silence,
+  lipTrill,
+  BREATHY_TRILL,
 } from './fixtures/signals';
 
 /** the timbre most like a sung vowel, used wherever a test isn't about timbre */
@@ -397,6 +401,136 @@ test('vibrato is tracked as pitch movement, not smeared or mistaken for noise', 
   // Far below would mean the detector is averaging the vibrato away.
   assert.ok(m.meanAbsCents > 12 && m.meanAbsCents < 40, `mean deviation ${m.meanAbsCents.toFixed(1)}¢ is not vibrato-shaped`);
   assert.ok(m.maxAbsCents < 60, `peak deviation ${m.maxAbsCents.toFixed(1)}¢ exceeds the vibrato extent`);
+});
+
+/* ------------------------------------------------------------------ *
+ * Lip trills (semi-occluded sounds)                                   *
+ * ------------------------------------------------------------------ */
+
+/** share of frames on the right note (within 50¢), and share on a wrong one */
+function trillHits(signal: Float32Array, hz: number, options?: YinOptions) {
+  let frames = 0;
+  let hit = 0;
+  let wrong = 0;
+  forEachFrame(signal, (w) => {
+    frames++;
+    const f = yinPitch(w, ANALYSIS_RATE, options).frequency;
+    if (f === null) return;
+    if (Math.abs(1200 * Math.log2(f / hz)) < 50) hit++;
+    else wrong++;
+  }, WINDOW, HOP);
+  return { hit: hit / frames, wrong: wrong / frames };
+}
+
+test('a typical lip trill is tracked, low voices included', () => {
+  // Before the levelled retry: 73% at 20Hz flutter and 49% at 28Hz for a
+  // 131Hz voice. The flutter's loudness swing, not the pitch, defeated YIN.
+  for (const hz of [131, 196, 262]) {
+    for (const rateHz of [20, 28]) {
+      const r = trillHits(lipTrill(hz, SEC(2), ANALYSIS_RATE, { rateHz }), hz);
+      assert.ok(r.hit >= 0.95, `${hz}Hz @${rateHz}Hz flutter: ${(r.hit * 100).toFixed(0)}% on note`);
+      assert.ok(r.wrong <= 0.03, `${hz}Hz @${rateHz}Hz flutter: ${(r.wrong * 100).toFixed(0)}% wrong note`);
+    }
+  }
+});
+
+test('occluded mode recovers more of a breathy trill without inventing wrong notes', () => {
+  for (const hz of [196, 262]) {
+    const signal = lipTrill(hz, SEC(2), ANALYSIS_RATE, BREATHY_TRILL);
+    const standard = trillHits(signal, hz);
+    const occluded = trillHits(signal, hz, { occluded: true });
+    // measured at 196Hz: 51% → 74%
+    assert.ok(occluded.hit >= standard.hit + 0.05, `${hz}Hz: ${(standard.hit * 100).toFixed(0)}% → ${(occluded.hit * 100).toFixed(0)}%`);
+    assert.ok(occluded.wrong <= 0.05, `${hz}Hz: ${(occluded.wrong * 100).toFixed(0)}% wrong note`);
+  }
+});
+
+test('occluded mode reports no pitch where none exists', () => {
+  const raspberry = lipTrill(200, SEC(2), ANALYSIS_RATE, { rateHz: 25, closedLevel: 0.05, duty: 0.5, burst: 1, breath: 0.6, voicing: 0 });
+  for (const [name, signal] of [
+    ['unvoiced raspberry', raspberry],
+    ['whisper', whisper(SEC(1), 0.15)],
+    ['loud whisper', whisper(SEC(1), 0.4)],
+  ] as const) {
+    let reported = 0;
+    forEachFrame(signal, (w) => {
+      if (yinPitch(w, ANALYSIS_RATE, { occluded: true }).frequency !== null) reported++;
+    }, WINDOW, HOP);
+    assert.equal(reported, 0, `${name}: pitch reported on ${reported} frames`);
+  }
+});
+
+/**
+ * As the native processor runs a semi-occluded exercise: the newest WINDOW
+ * samples analysed, with the GATED_WINDOW before them as `history`. Averaged
+ * over three takes (flutter jitter differs per seed).
+ */
+function trillWithHistory(hz: number, opts: Parameters<typeof lipTrill>[3], occluded = true) {
+  let frames = 0;
+  let hit = 0;
+  let wrong = 0;
+  for (const seed of [3, 7, 11]) {
+    const signal = lipTrill(hz, SEC(2), ANALYSIS_RATE, { ...opts, seed });
+    for (let s = 0; s + GATED_WINDOW <= signal.length; s += HOP) {
+      const history = signal.subarray(s, s + GATED_WINDOW);
+      const f = yinPitch(history.subarray(GATED_WINDOW - WINDOW), ANALYSIS_RATE, { occluded, history }).frequency;
+      frames++;
+      if (f === null) continue;
+      if (Math.abs(1200 * Math.log2(f / hz)) < 50) hit++;
+      else wrong++;
+    }
+  }
+  return { hit: hit / frames, wrong: wrong / frames };
+}
+
+test('the gated retry tracks a breathy trill in a low (male) voice', () => {
+  // The levelled retry alone, averaged over the same takes: 98Hz 51%, 131Hz
+  // 75% at a 20Hz flutter; 131Hz 25% at 28Hz. Measured with the gated retry:
+  // 89%, 99%, 69%.
+  const cases = [
+    { hz: 98, opts: { ...BREATHY_TRILL, rateHz: 20 }, atLeast: 0.8 },
+    { hz: 131, opts: { ...BREATHY_TRILL, rateHz: 20 }, atLeast: 0.9 },
+    { hz: 131, opts: BREATHY_TRILL, atLeast: 0.6 },
+  ];
+  for (const { hz, opts, atLeast } of cases) {
+    const r = trillWithHistory(hz, opts);
+    const label = `${hz}Hz @${opts.rateHz}Hz flutter`;
+    assert.ok(r.hit >= atLeast, `${label}: ${(r.hit * 100).toFixed(0)}% on note`);
+    assert.ok(r.wrong <= 0.05, `${label}: ${(r.wrong * 100).toFixed(0)}% wrong note`);
+  }
+});
+
+test('the gated retry finds no pitch in an unvoiced raspberry or a whisper', () => {
+  const raspberry = lipTrill(200, SEC(2), ANALYSIS_RATE, { rateHz: 25, closedLevel: 0.05, duty: 0.5, burst: 1, breath: 0.6, voicing: 0 });
+  for (const [name, signal] of [
+    ['unvoiced raspberry', raspberry],
+    ['whisper', whisper(SEC(2), 0.15)],
+    ['loud whisper', whisper(SEC(2), 0.4)],
+  ] as const) {
+    let reported = 0;
+    for (let s = 0; s + GATED_WINDOW <= signal.length; s += HOP) {
+      const history = signal.subarray(s, s + GATED_WINDOW);
+      if (yinPitch(history.subarray(GATED_WINDOW - WINDOW), ANALYSIS_RATE, { occluded: true, history }).frequency !== null) reported++;
+    }
+    assert.equal(reported, 0, `${name}: pitch reported on ${reported} frames`);
+  }
+});
+
+test('outside a semi-occluded exercise the history is ignored', () => {
+  const signal = lipTrill(110, SEC(1), ANALYSIS_RATE, BREATHY_TRILL);
+  for (let s = 0; s + GATED_WINDOW <= signal.length; s += HOP * 4) {
+    const history = signal.subarray(s, s + GATED_WINDOW);
+    const window = history.subarray(GATED_WINDOW - WINDOW);
+    assert.deepEqual(yinPitch(window, ANALYSIS_RATE, { history }), yinPitch(window, ANALYSIS_RATE));
+  }
+});
+
+test('the levelled retry leaves frames plain YIN already answers untouched', () => {
+  // the retry runs only on windows with no period; a clean vowel never is one
+  for (const hz of [82, 220, 440]) {
+    const w = tone(hz, WINDOW, ANALYSIS_RATE, VOICE);
+    assert.deepEqual(yinPitch(w, ANALYSIS_RATE, { occluded: true }), yinPitch(w, ANALYSIS_RATE));
+  }
 });
 
 /* ------------------------------------------------------------------ *

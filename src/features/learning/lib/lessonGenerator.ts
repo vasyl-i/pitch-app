@@ -5,7 +5,11 @@
  * lessons.
  *
  * Structure: Warm-up → Core 1 → Core 2 → Review → Challenge → Cool down,
- * trimmed from the middle outward when the daily time budget is short. Core
+ * trimmed from the middle outward when the daily time budget is short. It is
+ * the shape of a voice lesson: the warm-up is a real vocal warm-up (lip
+ * trills, humming) and the cool-down a real cool-down whenever the catalog
+ * has them, and the second core is a song when the first was not — technique
+ * first, then repertoire. Core
  * slots chase weak goal-aligned skills (new material), the review slot serves
  * spaced repetition, and the challenge slot pushes a strong skill one tier up
  * — or turns into recovery when today already ran long.
@@ -24,7 +28,7 @@ import type {
 import { t } from '@/shared/i18n';
 import { SKILL_LABELS } from '../model/types';
 import { pickChallengeDifficultyId, pickDifficultyId, targetChallenge } from './adaptiveDifficulty';
-import { FREE_CATALOG } from './catalog';
+import { FREE_CATALOG, isCoreWork } from './catalog';
 import { hashSeed, mulberry32 } from './seeded';
 import { GOAL_SKILLS } from './skillMap';
 import { dueReviews, REVIEW_INTERVALS_DAYS } from './spacedRepetition';
@@ -73,7 +77,10 @@ function skillNeed(skills: Record<SkillId, SkillState>, skill: SkillId): number 
 
 export function generateDailyLesson(input: LessonInput): DailyLesson {
   const { skills, prefs, focus } = input;
-  const catalog = input.catalog ?? FREE_CATALOG;
+  const fullCatalog = input.catalog ?? FREE_CATALOG;
+  // dedicated warm-ups and cool-downs keep to their own slots
+  const catalog = fullCatalog.filter(isCoreWork);
+  const withRole = (role: Activity['role']) => fullCatalog.filter((a) => a.role === role);
   const rand = mulberry32(hashSeed(`lesson:${input.dayKey}:${input.streak}:${prefs?.primaryGoal ?? 'none'}`));
 
   const goalSkills = new Set<SkillId>(
@@ -178,8 +185,9 @@ export function generateDailyLesson(input: LessonInput): DailyLesson {
 
   const slots = slotsForBudget(prefs?.dailyMinutes ?? 15);
 
-  // warm-up: something gentle that wakes up the voice
-  const warmupPool = catalog.filter(
+  // warm-up: a real vocal warm-up when there is one, otherwise something gentle
+  const vocalWarmups = withRole('warmup');
+  const warmupPool = vocalWarmups.length > 0 ? vocalWarmups : catalog.filter(
     (a) => a.challenge <= 0.3 && a.skills.some((s) => s === 'voice-control' || s === 'pitch-stability' || s === 'pitch-accuracy')
   );
   push('warmup', firstUnused(rankFor(warmupPool, 0.2)), {
@@ -194,8 +202,12 @@ export function generateDailyLesson(input: LessonInput): DailyLesson {
     const core1 = firstUnused(coreRanked);
     push('core-1', core1);
     if (slots.includes('core-2')) {
-      // a different activity training a different primary skill, for balance
-      const core2 = firstUnused(coreRanked, (a) => !core1 || primaryFor(a) !== primaryFor(core1.activity));
+      // technique, then repertoire: a song after a core that was not one —
+      // unless the singer asked for mostly ear work
+      const wantsSong = core1?.activity.role !== 'song' && (prefs?.exerciseBalance ?? 0.5) >= 0.5;
+      const song = wantsSong ? firstUnused(coreRanked, (a) => a.role === 'song') : undefined;
+      // otherwise a different activity training a different primary skill, for balance
+      const core2 = song ?? firstUnused(coreRanked, (a) => !core1 || primaryFor(a) !== primaryFor(core1.activity));
       push('core-2', core2 ?? firstUnused(coreRanked));
     }
   }
@@ -237,8 +249,9 @@ export function generateDailyLesson(input: LessonInput): DailyLesson {
     }
   }
 
-  // cool down: easy and familiar, end on a win
-  const coolPool = catalog.filter((a) => a.challenge <= 0.3);
+  // cool down: a real cool-down when there is one, otherwise easy and familiar
+  const vocalCooldowns = withRole('cooldown');
+  const coolPool = vocalCooldowns.length > 0 ? vocalCooldowns : catalog.filter((a) => a.challenge <= 0.3);
   push('cooldown', firstUnused(rankFor(coolPool, 0.15)), {
     reason: t('learning.reasons.cooldown'),
   });

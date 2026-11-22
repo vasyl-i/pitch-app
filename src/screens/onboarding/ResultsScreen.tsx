@@ -1,7 +1,9 @@
 import { useProfileStore } from '@/entities/profile';
 import type { OnboardingScreenProps } from '@/app/navigation/types';
 import { useTranslation } from '@/shared/i18n';
+import { track } from '@/shared/lib/analytics';
 import { RangeResultsLayout } from '../vocal-range/RangeResultsLayout';
+import { onboardingProgress } from './steps';
 
 /** The end of first-launch onboarding: celebratory-but-professional summary, then into the app. */
 export function ResultsScreen({ navigation, route }: OnboardingScreenProps<'Results'>) {
@@ -13,7 +15,8 @@ export function ResultsScreen({ navigation, route }: OnboardingScreenProps<'Resu
   // re-taps are harmless — saving the same range twice is idempotent
   const save = () => {
     setDetectedRange({ lowMidi: low.midi, highMidi: high.midi }, (low.confidence + high.confidence) / 2);
-    navigation.navigate('PracticeRhythm');
+    track('onboarding_step', { step: 'range' });
+    navigation.navigate('Goals');
   };
 
   return (
@@ -25,8 +28,9 @@ export function ResultsScreen({ navigation, route }: OnboardingScreenProps<'Resu
       startOverLabel={t('onboarding.results.startOver')}
       saveLabel={t('onboarding.results.save')}
       onBack={() => navigation.navigate('Lowest')}
-      onStartOver={() => navigation.navigate('Reminder')}
+      onStartOver={() => navigation.navigate('Lowest')}
       onSave={save}
+      progress={onboardingProgress('Results')}
     />
   );
 }

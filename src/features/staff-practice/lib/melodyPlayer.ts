@@ -12,8 +12,13 @@
  * unaided pass. Splitting them this way — rather than muting one player —
  * means the solo pass has no oscillator to leak from at all, so no envelope or
  * volume regression can put reference audio back under the microphone.
+ *
+ * An audible player reports the time the singer is *hearing*, not the time it
+ * scheduled: on Bluetooth headphones the sound arrives a fraction of a second
+ * late, and the playhead and the grading both have to follow the ear. The
+ * delay is read once, at `start()`. A silent player has nothing to be late.
  */
-import { audioNow, createToneGroup, type ToneGroup } from '@/shared/audio';
+import { audioNow, createToneGroup, outputLatencySec, type ToneGroup } from '@/shared/audio';
 import type { TargetNote } from '@/entities/exercise';
 
 export interface MelodyPlayer {
@@ -69,6 +74,8 @@ export function createMelodyPlayer(
   const now = opts.now ?? (() => performance.now());
   let voices: ToneGroup | null = null;
   let startedAtWall = 0;
+  /** seconds the output reaches the ear late — see `shared/audio/outputLatency` */
+  let latency = 0;
   let playing = false;
   let disposed = false;
   let endTimer: ReturnType<typeof setTimeout> | null = null;
@@ -82,6 +89,7 @@ export function createMelodyPlayer(
     start() {
       if (playing || disposed) return;
       const t0 = audioNow() + leadIn;
+      latency = silent ? 0 : outputLatencySec();
       if (!silent) {
         voices?.cancel();
         voices = createToneGroup({ claimsSpeaker: gatesMicrophone });
@@ -103,7 +111,7 @@ export function createMelodyPlayer(
           playing = false;
           onEnded();
         },
-        (leadIn + total + 0.3) * 1000
+        (leadIn + total + 0.3 + latency) * 1000
       );
     },
 
@@ -121,7 +129,7 @@ export function createMelodyPlayer(
     currentTime() {
       if (!playing) return 0;
       const elapsed = (now() - startedAtWall) / 1000;
-      return (elapsed - leadIn) * rate;
+      return (elapsed - leadIn - latency) * rate;
     },
 
     dispose() {

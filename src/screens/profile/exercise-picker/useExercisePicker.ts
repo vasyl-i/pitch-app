@@ -3,8 +3,10 @@ import { categoriesInOrder, exercises, offeredIn, type Exercise } from '@/entiti
 import { EXERCISES } from '@/features/ear-training';
 import {
   CATALOG,
+  sessionSeconds,
   DEFAULT_PREFERENCES,
   usePreferencesStore,
+  withEditedDay,
   type WeekdayIndex,
   type WeeklyExerciseEntry,
   type WeeklyPlan,
@@ -14,7 +16,8 @@ import { useTranslation } from '@/shared/i18n';
 
 export const MAX_PER_DAY = 15;
 
-const MINUTES = new Map(CATALOG.map((a) => [a.id, a.minutes]));
+/** each exercise's average length at its default repetitions, as the picker shows it */
+const SECONDS = new Map(CATALOG.map((a) => [a.id, sessionSeconds(a)]));
 
 /**
  * The picker's state: the search, the exercises matching it (ear drills, then
@@ -44,7 +47,7 @@ export function useExercisePicker(day: WeekdayIndex) {
     let colorIndex = 0;
     const nextColor = () => categoryColors[colorIndex++ % categoryColors.length];
 
-    const drills = EXERCISES.filter((d) => matches(d.title)).map((drill) => ({ drill, color: nextColor(), minutes: MINUTES.get(drill.id) ?? 2 }));
+    const drills = EXERCISES.filter((d) => matches(d.title)).map((drill) => ({ drill, color: nextColor(), seconds: SECONDS.get(drill.id) ?? 120 }));
 
     const byCategory = new Map<string, Exercise[]>();
     for (const e of exercises) if (offeredIn(e) && matches(e.title)) byCategory.set(e.category, [...(byCategory.get(e.category) ?? []), e]);
@@ -52,14 +55,14 @@ export function useExercisePicker(day: WeekdayIndex) {
       const items = byCategory.get(meta.id) ?? [];
       return items.length === 0
         ? []
-        : [{ meta, rows: items.map((exercise) => ({ exercise, color: nextColor(), minutes: MINUTES.get(exercise.id) ?? 3 })) }];
+        : [{ meta, rows: items.map((exercise) => ({ exercise, color: nextColor(), seconds: SECONDS.get(exercise.id) ?? 180 })) }];
     });
     return { drills, categories };
   }, [query, i18n.language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (entry: WeeklyExerciseEntry) => {
     if (atLimit) return;
-    setPreferences({ weeklyPlan: { ...weeklyPlan, [day]: [...dayEntries, entry] } });
+    setPreferences({ weeklyPlan: withEditedDay(weeklyPlan, day, [...dayEntries, entry]) });
   };
 
   return { search, setSearch, drills, categories, addedCounts, atLimit, add, count: dayEntries.length };

@@ -14,10 +14,12 @@ import { mmkvStorage } from '@/shared/lib/storage';
 import type { TargetNote } from '@/entities/exercise';
 
 /**
- * The authored tempo and five faster ones; the last two are Premium. The
- * steps are finer at the slow end, where a singer first builds speed.
+ * Two slower speeds, the authored tempo and five faster ones; the last two
+ * are Premium. The authored tempo is the default and sits in the middle of
+ * what the free tier offers, so a singer can go either way from it. The steps
+ * are finer at the slow end, where a singer first builds speed.
  */
-export const SPEED_LEVELS = [1, 1.15, 1.3, 1.5, 1.75, 2] as const;
+export const SPEED_LEVELS = [0.7, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2] as const;
 export type SpeedLevel = (typeof SPEED_LEVELS)[number];
 
 /**
@@ -28,10 +30,10 @@ export type SpeedLevel = (typeof SPEED_LEVELS)[number];
  */
 const MIN_SINGABLE_NOTE_SEC = 0.13;
 
-/** the speeds an exercise offers: the authored tempo, and each faster one its quickest note survives */
+/** the speeds an exercise offers: the authored tempo, the slower ones, and each faster one its quickest note survives */
 export function speedLevelsFor(notes: readonly TargetNote[]): SpeedLevel[] {
   const shortest = notes.reduce((m, n) => Math.min(m, n.duration), Infinity);
-  return SPEED_LEVELS.filter((level) => level === 1 || shortest / level >= MIN_SINGABLE_NOTE_SEC - 1e-6);
+  return SPEED_LEVELS.filter((level) => level <= 1 || shortest / level >= MIN_SINGABLE_NOTE_SEC - 1e-6);
 }
 
 /**
@@ -41,7 +43,8 @@ export function speedLevelsFor(notes: readonly TargetNote[]): SpeedLevel[] {
  */
 export function resolveSpeed(picked: number | undefined, levels: readonly SpeedLevel[], premium: boolean): SpeedLevel {
   if (picked === undefined) return 1;
-  let best: SpeedLevel = 1;
+  // nothing offered at or below the pick: the slowest there is
+  let best: SpeedLevel = levels[0] ?? 1;
   for (const level of levels) {
     if (level <= picked + 1e-6 && (premium || !isPremiumSpeed(level))) best = level;
   }

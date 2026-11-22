@@ -48,6 +48,7 @@ export const FEATURE_MATRIX: Record<PremiumFeature, AccessTier> = {
   'advanced-library': 'premium',
   'skill-mastery-detail': 'premium',
   'unlimited-instrumental-uploads': 'premium',
+  'precise-pitch-numbers': 'premium',
 
   'future-weekly-report': 'premium',
   'future-vocal-health-summary': 'premium',

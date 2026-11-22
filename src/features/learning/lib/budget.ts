@@ -54,11 +54,23 @@ export function capacitySeconds(activity: Activity): number {
   return sessionSeconds(activity, activity.kind === 'melody' ? Math.min(cap, PLANNING_LADDER_ROUNDS) : cap);
 }
 
+/** fewest rounds an ear drill is trimmed to when a day runs over: fewer isn't a real drill */
+export const MIN_EAR_ROUNDS = 3;
+
+/** the fewest repetitions a day may trim `activity` to */
+export function minReps(activity: Activity): number {
+  return activity.kind === 'ear' ? Math.min(activity.rounds, MIN_EAR_ROUNDS) : 1;
+}
+
 /**
- * Stretch each step's repetitions until the day fills `dailyMinutes`, one rep
- * at a time to whichever step is currently shortest, so time spreads evenly
- * across the exercises. Stops at each exercise's cap; a day whose exercises
- * are all capped stays under budget rather than repeating forever.
+ * Fit each step's repetitions so the day lands as close to `dailyMinutes` as
+ * repetitions allow — the time the singer chose is a promise, in both
+ * directions. Starting from the defaults, a short day gains a rep at a time
+ * on whichever step is currently shortest (time spreads evenly), and a long
+ * day loses one at a time from whichever is longest; each change is made
+ * only if it brings the day closer to the budget. Reps stay between
+ * `minReps` and the cap, so a day of capped exercises stays short and a day
+ * with more exercises than fit stays long rather than gutting them.
  */
 export function fitLessonToBudget(
   lesson: DailyLesson,
@@ -67,24 +79,40 @@ export function fitLessonToBudget(
 ): DailyLesson {
   const budgetSec = dailyMinutes * 60;
   const caps = lesson.steps.map((s) => maxReps(s.activity, range));
+  const floors = lesson.steps.map((s, i) => Math.min(minReps(s.activity), caps[i]));
   const reps = lesson.steps.map((s, i) => Math.min(s.activity.rounds, caps[i]));
   const seconds = (i: number) => sessionSeconds(lesson.steps[i].activity, reps[i]);
   const total = () => reps.reduce((sum, _, i) => sum + seconds(i), 0);
+  const perRep = (i: number) => lesson.steps[i].activity.secondsPerRep;
 
-  while (total() < budgetSec) {
-    let shortest = -1;
+  // too short: add to the shortest step while that gets closer to the budget
+  for (;;) {
+    const gap = budgetSec - total();
+    let pick = -1;
     for (let i = 0; i < reps.length; i++) {
       if (reps[i] >= caps[i]) continue;
-      if (shortest < 0 || seconds(i) < seconds(shortest)) shortest = i;
+      if (pick < 0 || seconds(i) < seconds(pick)) pick = i;
     }
-    if (shortest < 0) break;
-    reps[shortest] += 1;
+    if (pick < 0 || perRep(pick) - gap >= gap) break;
+    reps[pick] += 1;
+  }
+  // too long: take from the longest step while that gets closer to the budget
+  for (;;) {
+    const over = total() - budgetSec;
+    let pick = -1;
+    for (let i = 0; i < reps.length; i++) {
+      if (reps[i] <= floors[i]) continue;
+      if (pick < 0 || seconds(i) > seconds(pick)) pick = i;
+    }
+    if (pick < 0 || perRep(pick) - over >= over) break;
+    reps[pick] -= 1;
   }
 
   const steps = lesson.steps.map((step, i) => ({
     ...step,
     rounds: reps[i],
+    estSeconds: seconds(i),
     estMinutes: displayMinutes(seconds(i)),
   }));
-  return { ...lesson, steps, estMinutes: displayMinutes(total()) };
+  return { ...lesson, steps, estSeconds: total(), estMinutes: displayMinutes(total()) };
 }

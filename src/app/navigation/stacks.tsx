@@ -12,8 +12,8 @@ import {
   HighestNoteScreen,
   ResultsScreen,
   GoalsScreen,
-  PracticeRhythmScreen,
   ReminderOnboardingScreen,
+  LevelScreen,
 } from '@/screens/onboarding';
 import { VocalRangeStartScreen } from '@/screens/onboarding/VocalRangeStartScreen';
 import type {
@@ -86,7 +86,7 @@ export function AccountNavigator() {
   );
 }
 
-/** First-launch flow: welcome → goals → voice detection → results → rhythm → reminder. */
+/** First-launch flow: welcome → voice detection → results → goals → reminder → level. */
 export function OnboardingNavigator({ initialRoute = 'Welcome' }: { initialRoute?: keyof OnboardingStackParamList }) {
   return (
     <OnboardingStack.Navigator initialRouteName={initialRoute} screenOptions={STACK_OPTIONS}>
@@ -96,8 +96,8 @@ export function OnboardingNavigator({ initialRoute = 'Welcome' }: { initialRoute
       <OnboardingStack.Screen name="Highest" component={HighestNoteScreen} />
       <OnboardingStack.Screen name="Results" component={ResultsScreen} />
       <OnboardingStack.Screen name="Goals" component={GoalsScreen} />
-      <OnboardingStack.Screen name="PracticeRhythm" component={PracticeRhythmScreen} />
       <OnboardingStack.Screen name="Reminder" component={ReminderOnboardingScreen} />
+      <OnboardingStack.Screen name="Level" component={LevelScreen} />
     </OnboardingStack.Navigator>
   );
 }

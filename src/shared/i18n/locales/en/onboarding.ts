@@ -26,10 +26,23 @@ export const onboarding = {
   goals: {
     title: 'What would you\nlike to improve?',
     subtitle: 'Choose all that apply',
+    singInTuneDetail: 'Stay on pitch while singing songs.',
+    hitNotesDetail: 'Hear notes and intervals more clearly.',
+    feelConfidentDetail: 'Trust your voice and sing more freely.',
   },
-  rhythm: {
-    title: 'Set your practice\nrhythm',
-    subtitle: 'Even 5 minutes can bring you closer\nto better pitch.',
+  level: {
+    title: 'How much singing experience do you have?',
+    subtitle: 'Choose the one that best describes you, and we’ll prepare the most effective exercises for you.',
+    newbieTitle: 'I’m brand new to singing',
+    newbieDetail: 'I’m just getting started.',
+    risingStarTitle: 'I’ve been singing for a while',
+    risingStarDetail: 'I know the basics and have some experience.',
+    headlinerTitle: 'I’m an experienced singer',
+    headlinerDetail: 'I’ve been singing for years.',
+    unsureTitle: 'I’m not sure',
+    unsureDetail: 'Go through a quick workout and find out!',
+    startFirst: 'Start your first exercise',
+    updateNote: 'We’ve added new exercises! Tell us your level and we’ll build you a fresh plan with them.',
   },
   reminder: {
     title: 'Daily reminder',

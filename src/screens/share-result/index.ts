@@ -1,0 +1,1 @@
+export { ShareResultScreen } from './ShareResultScreen';

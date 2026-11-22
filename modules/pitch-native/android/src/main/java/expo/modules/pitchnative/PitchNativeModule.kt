@@ -1,5 +1,9 @@
 package expo.modules.pitchnative
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.typedarray.Float32Array
@@ -12,6 +16,7 @@ class PitchNativeModule : Module() {
 
     private external fun nativeCreateProcessor(): Long
     private external fun nativeResetProcessor(ptr: Long)
+    private external fun nativeSetOccluded(ptr: Long, occluded: Boolean)
     private external fun nativeDestroyProcessor(ptr: Long)
     private external fun nativeProcessFrame(ptr: Long, samples: FloatArray, sampleRate: Int): FloatArray?
     private external fun nativeProcessSamples(
@@ -33,6 +38,25 @@ class PitchNativeModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("PitchNative")
 
+        // Where the sound is going. Android has no trustworthy latency figure for a
+        // Bluetooth link, so `latencySec` is -1 (unknown) and the JS side falls back
+        // to a typical delay or the user's own setting.
+        Function("outputInfo") {
+            val manager = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            var bluetooth = false
+            var name = ""
+            manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.forEach { device ->
+                val isBluetooth = device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        (device.type == AudioDeviceInfo.TYPE_BLE_HEADSET || device.type == AudioDeviceInfo.TYPE_BLE_SPEAKER))
+                if (isBluetooth) {
+                    bluetooth = true
+                    name = device.productName?.toString() ?: ""
+                }
+            }
+            mapOf("bluetooth" to bluetooth, "name" to name, "latencySec" to -1.0)
+        }
+
         Function("createProcessor") {
             val id = nextId++
             processors[id] = nativeCreateProcessor()
@@ -41,6 +65,11 @@ class PitchNativeModule : Module() {
 
         Function("resetProcessor") { id: Int ->
             processors[id]?.let { nativeResetProcessor(it) }
+        }
+
+        // Semi-occluded sound (lip trill, hum, straw): the levelled retry accepts a shallower dip.
+        Function("setOccluded") { id: Int, occluded: Boolean ->
+            processors[id]?.let { nativeSetOccluded(it, occluded) }
         }
 
         Function("destroyProcessor") { id: Int ->

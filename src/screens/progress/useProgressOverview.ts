@@ -6,6 +6,7 @@ import {
   historyTotals,
   isoDay,
   isoDayStart,
+  rangeGrowth,
   shiftDay,
   useProgressStore,
 } from '@/features/progress';
@@ -82,5 +83,8 @@ export function useProgressOverview() {
     });
   }, [days, sessions, skills, annotations, masteryHistory, weeklyFocus, prefs, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { hasSessions: sessions.length > 0 || calendarDays.size > 0, tiles, calendarDays, report };
+  // the notes sung in tune, and how that span has grown in a month
+  const range = useMemo(() => rangeGrowth(sessions), [sessions]);
+
+  return { hasSessions: sessions.length > 0 || calendarDays.size > 0, tiles, calendarDays, report, range };
 }

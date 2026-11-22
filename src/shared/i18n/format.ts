@@ -7,6 +7,15 @@ export function intlLocale(): string {
   return INTL_LOCALES[currentLanguage()];
 }
 
+/**
+ * An average duration, friendly rather than exact: "~40 sec" under a
+ * minute (to the nearest 10 s), whole minutes from there ("~2 min").
+ */
+export function formatApproxDuration(seconds: number): string {
+  if (seconds < 55) return t('common.approxSeconds', { count: Math.max(10, Math.round(seconds / 10) * 10) });
+  return t('common.approxMinutes', { count: Math.max(1, Math.round(seconds / 60)) });
+}
+
 /** "7 PM" in English, "19" in Ukrainian and Portuguese (24-hour clock). */
 export function formatHour(hour: number): string {
   const d = new Date(2000, 0, 1, hour, 0, 0, 0);
@@ -32,6 +41,8 @@ const MODE_KEYS = {
   dorian: 'music.keyDorian',
   lydian: 'music.keyLydian',
   mixolydian: 'music.keyMixolydian',
+  phrygian: 'music.keyPhrygian',
+  locrian: 'music.keyLocrian',
   chromatic: 'music.keyChromatic',
 } as const;
 
@@ -58,6 +69,12 @@ const UK_SYLLABLES: Record<string, string> = {
   Ooh: 'У',
   Hey: 'Гей',
   Nay: 'Ней',
+  Brr: 'Брр',
+  Mm: 'Мм',
+  Ng: 'Нг',
+  Ee: 'І',
+  Eh: 'Е',
+  Oh: 'О',
 };
 
 /** Portuguese solfège (Dó Ré Mi…) and sung vowels. */
@@ -69,6 +86,9 @@ const PT_SYLLABLES: Record<string, string> = {
   Ti: 'Si',
   Ah: 'Á',
   Ooh: 'U',
+  Ee: 'I',
+  Eh: 'É',
+  Oh: 'Ó',
 };
 
 const SYLLABLES = { en: {}, uk: UK_SYLLABLES, pt: PT_SYLLABLES } as const satisfies Record<string, Record<string, string>>;

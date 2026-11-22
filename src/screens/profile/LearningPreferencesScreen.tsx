@@ -22,10 +22,6 @@ type Option<T> = ChipOption<T>;
 // built per render so labels follow the current language
 function buildOptions() {
   const goals = (Object.keys(GOAL_LABELS) as LearningGoal[]).map((value) => ({ value, label: GOAL_LABELS[value] }));
-  const minutes: Option<LearningPreferences['dailyMinutes']>[] = [5, 10, 15, 20, 30].map((m) => ({
-    value: m as LearningPreferences['dailyMinutes'],
-    label: t('common.minutesShort', { count: m }),
-  }));
   const experience: Option<LearningPreferences['experience']>[] = [
     { value: 'complete-beginner', label: t('profile.prefs.experience.completeBeginner') },
     { value: 'beginner', label: t('profile.prefs.experience.beginner') },
@@ -57,7 +53,7 @@ function buildOptions() {
     { value: 'challenge', label: t('profile.prefs.difficulty.challenge') },
   ];
   const genres = GENRE_OPTIONS.map((g) => ({ value: g, label: GENRE_LABELS[g] ?? g }));
-  return { goals, minutes, experience, reading, coach, reminder, difficulty, genres };
+  return { goals, experience, reading, coach, reminder, difficulty, genres };
 }
 
 export function LearningPreferencesScreen({ navigation }: RootScreenProps<'LearningPreferences'>) {
@@ -92,7 +88,6 @@ export function LearningPreferencesScreen({ navigation }: RootScreenProps<'Learn
           selected={prefs.secondaryGoal ? [prefs.secondaryGoal] : []}
           onSelect={(v) => setPreferences({ secondaryGoal: prefs.secondaryGoal === v ? null : v })}
         />
-        <ChipGroup title={t('profile.prefs.dailyTime')} options={options.minutes} selected={[prefs.dailyMinutes]} onSelect={(v) => setPreferences({ dailyMinutes: v })} />
         <ChipGroup title={t('profile.prefs.experienceTitle')} options={options.experience} selected={[prefs.experience]} onSelect={(v) => setPreferences({ experience: v })} />
         <ChipGroup title={t('profile.prefs.readingTitle')} options={options.reading} selected={[prefs.musicReading]} onSelect={(v) => setPreferences({ musicReading: v })} />
         <ChipGroup

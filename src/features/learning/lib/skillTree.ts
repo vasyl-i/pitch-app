@@ -71,7 +71,7 @@ export const SKILL_TREE: LessonNode[] = localizeContent('skillTree', [
 
   // Rhythm — timing graded against notation
   node('rhythm-1', 'Steady simple song', 'rhythm', 'melody', 'mary-lamb', 'rhythm-accuracy'),
-  node('rhythm-2', 'Longer phrases in time', 'rhythm', 'melody', 'frere-jacques', 'rhythm-accuracy', [{ skill: 'rhythm-accuracy', mastery: 45 }]),
+  node('rhythm-2', 'Longer phrases in time', 'rhythm', 'melody', 'london-bridge', 'rhythm-accuracy', [{ skill: 'rhythm-accuracy', mastery: 45 }]),
   node('rhythm-3', 'Mixed note lengths', 'rhythm', 'melody', 'ode-to-joy', 'rhythm-accuracy', [{ skill: 'rhythm-accuracy', mastery: 55 }]),
 
   // Tonality — major vs minor feel, resolution
@@ -94,7 +94,7 @@ export const SKILL_TREE: LessonNode[] = localizeContent('skillTree', [
   node('sight-1', 'Scale from the staff', 'sight-singing', 'melody', 'c-major-scale', 'sight-singing'),
   node('sight-2', 'First song from notation', 'sight-singing', 'melody', 'mary-lamb', 'sight-singing', [{ skill: 'sight-singing', mastery: 35 }]),
   node('sight-3', 'Read a classic', 'sight-singing', 'melody', 'ode-to-joy', 'sight-singing', [{ skill: 'sight-singing', mastery: 50 }]),
-  node('sight-4', 'Longer reads', 'sight-singing', 'melody', 'frere-jacques', 'sight-singing', [{ skill: 'sight-singing', mastery: 60 }]),
+  node('sight-4', 'Longer reads', 'sight-singing', 'melody', 'old-macdonald', 'sight-singing', [{ skill: 'sight-singing', mastery: 60 }]),
 
   // Performance — capstones that combine skills
   node('perform-1', 'Polish a piece', 'performance', 'melody', 'ode-to-joy', 'melody-reproduction', [
