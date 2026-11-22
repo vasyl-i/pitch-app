@@ -101,3 +101,57 @@ test('a dropout inside an octave stray does not let it through', () => {
 test('a candidate is dropped after too many dropouts', () => {
   assert.deepEqual(run([62, null, null, null, 75]), []);
 });
+
+/* semi-occluded (lip trill) folding, measured on a close-mic iPhone lip trill */
+
+function runTrill(pitches: (number | null)[]) {
+  const guard = createPitchJumpGuard(LO, HI, { foldSubharmonics: true });
+  const shown: number[] = [];
+  pitches.forEach((m, i) => {
+    for (const f of guard.push(m, i * FRAME_MS)) shown.push(f.midi);
+  });
+  return shown;
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+test('on a trill, period-multiple slips are folded back onto the line, not dropped', () => {
+  const twelfth = 49 - 12 * Math.log2(3);
+  const fifth = 49 - 12 * Math.log2(1.5);
+  // the measured shape: single slips and a 6-frame octave-low run, as in "49 49 37 37 37 37 37 37 49"
+  const input = [...hold(49, 8), 37, 49, twelfth, 49, 61, ...hold(49, 3), fifth, ...hold(37.1, 6), ...hold(49, 4)];
+  const shown = runTrill(input);
+  assert.equal(shown.length, input.length, 'every frame is kept');
+  assert.ok(shown.every((m) => Math.abs(m - 49) < 0.2), `off the line: ${shown.filter((m) => Math.abs(m - 49) >= 0.2)}`);
+  // folding is exact: an octave-low reading becomes the same pitch plus 12, nothing smoothed
+  assert.ok(near(shown[input.length - 5], 49.1));
+});
+
+test('without folding, the same 6-frame octave slip jumps the line', () => {
+  const shown = run([...hold(49, 8), ...hold(37, 6), ...hold(49, 4)]);
+  assert.ok(shown.some((m) => m === 37), 'the plain guard confirms a long enough octave run');
+});
+
+test('on a trill, a reading held past the fold limit is taken as a real move', () => {
+  const shown = runTrill([...hold(60, 8), ...hold(48, 30)]);
+  assert.ok(shown.slice(-10).every((m) => m === 48), 'a sustained octave drop must eventually show as sung');
+});
+
+test('a trill onset from silence is never folded: there is no line yet', () => {
+  assert.deepEqual(runTrill([null, ...hold(37, 6)]), hold(37, 6));
+});
+
+test('on a trill, a leap onto an expected note is never folded', () => {
+  const leap = (expected?: (m: number) => boolean) => {
+    const guard = createPitchJumpGuard(LO, HI, { foldSubharmonics: true, expected });
+    const shown: number[] = [];
+    [...hold(60, 8), ...hold(72, 8), ...hold(65, 8), ...hold(58, 8)].forEach((m, i) => {
+      for (const f of guard.push(m, i * FRAME_MS)) shown.push(f.midi);
+    });
+    return shown;
+  };
+  // an octave up and two fifths down are all fold offsets: due notes keep them
+  assert.deepEqual(leap((m) => [72, 65, 58].some((n) => Math.abs(m - n) <= 1.5)), [...hold(60, 8), ...hold(72, 8), ...hold(65, 8), ...hold(58, 8)]);
+  // unexpected, the same leaps are folded back for a while
+  assert.ok(leap().slice(8, 16).every((m) => m === 60));
+});

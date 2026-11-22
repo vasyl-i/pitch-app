@@ -70,6 +70,10 @@ const LIVE_HOLD_MS = 120;
  * reads as steady. Display only: nothing is graded or drawn for the gap.
  */
 const OCCLUDED_BRIDGE_MS = 200;
+/** a trill reading this near a note due about now is a real move, never a detector slip to fold (see foldSubharmonics) */
+const EXPECTED_SEMITONES = 1.5;
+const EXPECTED_EARLY_SEC = 0.3;
+const EXPECTED_LATE_SEC = 0.15;
 /** silent beat between one stage's audio ending and the next beginning */
 export const DEMO_GAP_MS = 600;
 /** how long the "now try it on your own" card holds before the solo stage */
@@ -205,7 +209,9 @@ export function createRunController({
   const gate = new NativeVoiceGate();
   const shouldUpdateUi = createThrottle(UI_UPDATE_MS);
   /** Trail store updates at a lower rate — path rebuilds are expensive. */
-  const TRAIL_STORE_MS = 100;
+  // the canvas draws the trail from a shared value (see publishTrail), so it
+  // can follow every UI tick without re-rendering anything
+  const TRAIL_STORE_MS = UI_UPDATE_MS;
   const shouldUpdateTrail = createThrottle(TRAIL_STORE_MS);
   const trail: SungSample[] = [];
   const delivery = createDeliveryLag();
@@ -214,7 +220,15 @@ export function createRunController({
    * octave-sized jumps) before they reach the evaluator; carries each frame's
    * phrase time so a confirmed leap is graded at the moment it was sung.
    */
-  const jumpGuard = createPitchJumpGuard<number>();
+  const jumpGuard = createPitchJumpGuard<number>(undefined, undefined, {
+    // a lip trill's detector slips are folded back onto the line, unless the
+    // reading is a note the singer is due on (a real leap, sung a bit early or late)
+    foldSubharmonics: isSemiOccluded(exercise),
+    expected: (midi, t) =>
+      exercise.notes.some(
+        (n) => t >= n.start - EXPECTED_EARLY_SEC && t < n.start + n.duration + EXPECTED_LATE_SEC && Math.abs(midi - n.midi) <= EXPECTED_SEMITONES,
+      ),
+  });
   let lastReleasedAt = 0;
   /** how long the live pitch outlasts a plain dropout (see OCCLUDED_BRIDGE_MS) */
   const dropoutBridgeMs = isSemiOccluded(exercise) ? OCCLUDED_BRIDGE_MS : 0;

@@ -10,6 +10,7 @@ export { ScrollingPitchCanvas } from './ui/scrolling/ScrollingPitchCanvas';
 export { StaticPitchCanvas } from './ui/static/StaticPitchCanvas';
 export { MonitorPitchCanvas } from './ui/monitor/MonitorPitchCanvas';
 export type { LivePitchValues } from './ui/static/LiveDot';
+export type { LiveTrailFeed } from './ui/static/useTrailPaths';
 
 /**
  * Display stabilization — the UI-only half of the pitch path.

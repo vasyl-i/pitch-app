@@ -202,6 +202,26 @@ const JUMP_MAX_GAP_FRAMES = 2;
 /** after this long without an accepted frame there is nothing to jump *from* */
 const JUMP_ANCHOR_MS = 300;
 
+/**
+ * On a semi-occluded sound the lips chop the voice ~30 times a second, and
+ * YIN often locks onto a multiple of the true period: measured on a close-mic
+ * iPhone lip trill (f0 ~140 Hz, confirmed by its harmonics), 15% of voiced
+ * frames read an octave low, an octave and a fifth low (3x the period), a
+ * fifth low (1.5x) or an octave high, in runs of 1-7 frames. The guard then
+ * either drops them (coverage lost) or, on a run long enough to confirm,
+ * jumps the line to the wrong octave. These are the readings' offsets from
+ * the true pitch, in semitones.
+ */
+const SUBHARMONIC_OFFSETS = [-12, -12 * Math.log2(3), -12 * Math.log2(1.5), 12];
+/** a reading this close to one of those offsets from the line is folded back onto it */
+const SUBHARMONIC_TOLERANCE = 0.8;
+/**
+ * A fold only lasts this long in a row (~140 ms, twice the longest measured
+ * error run): past that the voice really has moved there, and the reading
+ * goes through the ordinary jump confirmation instead.
+ */
+const SUBHARMONIC_MAX_RUN = 12;
+
 /** the detector's trusted band (see `MIN_RELIABLE_F0`) as MIDI — nothing outside it is shown */
 const TRUSTED_LOW_MIDI = freqToMidi(MIN_RELIABLE_F0);
 const TRUSTED_HIGH_MIDI = freqToMidi(MAX_RELIABLE_F0);
@@ -258,8 +278,28 @@ export interface PitchJumpGuard<T = void> {
  * frame and pass through as they are. Timing is wall-clock on purpose: the
  * limits describe the detector and the voice, not a slowed-down phrase.
  */
-export function createPitchJumpGuard<T = void>(lo = TRUSTED_LOW_MIDI, hi = TRUSTED_HIGH_MIDI): PitchJumpGuard<T> {
+export function createPitchJumpGuard<T = void>(
+  lo = TRUSTED_LOW_MIDI,
+  hi = TRUSTED_HIGH_MIDI,
+  options: {
+    /**
+     * The singer is on a semi-occluded sound (lip trill, hum): a reading a
+     * period-multiple away from the line just sung (SUBHARMONIC_OFFSETS) is
+     * the detector's slip, folded back onto the line instead of held or
+     * dropped. Off for open singing, where a clean octave leap is real.
+     */
+    foldSubharmonics?: boolean;
+    /**
+     * A reading the caller expects (it lands on a target note sung about
+     * now): never folded, so a real leap of an octave or a fifth on a trill
+     * arpeggio goes through the ordinary confirmation, unmoved.
+     */
+    expected?: (midi: number, data: T) => boolean;
+  } = {},
+): PitchJumpGuard<T> {
   let anchor: number | null = null;
+  /** consecutive folded frames, see SUBHARMONIC_MAX_RUN */
+  let foldRun = 0;
   let anchorAt = 0;
   let held: GuardedPitch<T>[] = [];
   /** frames lost since the held run's last frame */
@@ -277,9 +317,27 @@ export function createPitchJumpGuard<T = void>(lo = TRUSTED_LOW_MIDI, hi = TRUST
     gap = 0;
   };
   const anchored = (now: number) => anchor !== null && now - anchorAt <= JUMP_ANCHOR_MS;
+  /** `midi` moved back onto the line it is a period-multiple of, or as it was */
+  const fold = (midi: number, now: number, data: T): number => {
+    if (!options.foldSubharmonics || !anchored(now)) return midi;
+    if (Math.abs(midi - anchor!) <= JUMP_MAX_SEMITONES) {
+      foldRun = 0;
+      return midi;
+    }
+    if (foldRun >= SUBHARMONIC_MAX_RUN || options.expected?.(midi, data)) return midi;
+    for (const offset of SUBHARMONIC_OFFSETS) {
+      if (Math.abs(midi - anchor! - offset) <= SUBHARMONIC_TOLERANCE) {
+        foldRun += 1;
+        return midi - offset;
+      }
+    }
+    return midi;
+  };
 
   return {
     push(midi, now, data) {
+      // before the band check: an octave-low slip of a low voice can read under it
+      if (midi !== null) midi = fold(midi, now, data);
       if (midi === null || midi < lo || midi > hi) {
         if (held.length && ++gap > JUMP_MAX_GAP_FRAMES) drop();
         return none;
@@ -317,6 +375,7 @@ export function createPitchJumpGuard<T = void>(lo = TRUSTED_LOW_MIDI, hi = TRUST
     reset() {
       anchor = null;
       anchorAt = 0;
+      foldRun = 0;
       drop();
     },
   };

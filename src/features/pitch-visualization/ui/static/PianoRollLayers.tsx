@@ -3,7 +3,9 @@ import { Group, Line, Path, Rect, RoundedRect, Text as SkiaText, vec, type SkFon
 import { blackAlpha, palette, whiteAlpha } from '@/shared/theme';
 import { LABEL_MARGIN, type PianoRollLayout } from './usePianoRollLayout';
 import type { TargetRect } from './useTargetRects';
-import type { BandPaths, GuidePaths } from './useTrailPaths';
+import type { SharedValue } from 'react-native-reanimated';
+import type { SkPath } from '@shopify/react-native-skia';
+import type { BandPaths } from './useTrailPaths';
 
 const WHITE_KEY_BG = whiteAlpha(0.04);
 const BLACK_KEY_BG = blackAlpha(0.15);
@@ -175,8 +177,8 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, n
   );
 });
 
-/** the sung trail in the guide's two colours: green near the note, blue elsewhere */
-export function GuideTrailPaths({ paths }: { paths: GuidePaths }) {
+/** the sung trail in the guide's two colours: green near the note, blue elsewhere; built on the UI thread */
+export function GuideTrailPaths({ paths }: { paths: { close: SharedValue<SkPath>; far: SharedValue<SkPath> } }) {
   return (
     <>
       <Path path={paths.far} color={palette.pitchFar} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />

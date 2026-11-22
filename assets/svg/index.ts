@@ -8,5 +8,6 @@ export { MicListenQuiet } from "./MicListenQuiet";
 export { MicPermissionDenied } from "./MicPermissionDenied";
 export { MicError } from "./MicError";
 export { MusicNote } from "./MusicNote";
+import AttentionIcon from "./AttentionIcon";
 
-export { SuccessCat, WinkCat };
+export { AttentionIcon, SuccessCat, WinkCat };

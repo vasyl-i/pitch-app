@@ -12,6 +12,8 @@ import { createNoteStabilizer } from '@/shared/lib/noteStabilizer';
 import { CLOSE_CENTS, guideColorForCents, midiToFreq } from '@/shared/lib/music';
 import { noteName } from '@/shared/lib/staff';
 import { t } from '@/shared/i18n';
+import type { LiveTrailFeed } from '@/features/pitch-visualization';
+import type { SungSample } from './staffStore';
 
 /** raw sung pitch; NaN while silent */
 export const liveMidi = makeMutable(NaN);
@@ -27,6 +29,24 @@ export const centsColor = makeMutable(guideColorForCents(null));
 export const tipText = makeMutable('');
 /** e.g. '220 Hz'; '' while silent */
 export const hzText = makeMutable('');
+/**
+ * The newest trail samples, for the canvas to append on the UI thread (see
+ * useLiveTrailPaths): only a tail, so a write stays small, and long enough
+ * that a UI frame or two missed loses nothing. `epoch` moves on a clear.
+ */
+export const liveTrail = makeMutable<LiveTrailFeed>({ epoch: 0, samples: [] });
+/** ~0.5-0.8 s of frames */
+const TRAIL_TAIL = 24;
+let trailEpoch = 0;
+/** the newest sample's time last written: nothing new, no write */
+let publishedT = -Infinity;
+
+export function publishTrail(trail: readonly SungSample[]) {
+  const last = trail[trail.length - 1];
+  if (!last || last.t === publishedT) return;
+  publishedT = last.t;
+  liveTrail.value = { epoch: trailEpoch, samples: trail.slice(-TRAIL_TAIL) };
+}
 
 const stabilizer = createNoteStabilizer();
 
@@ -63,4 +83,7 @@ export function clearLivePitch() {
   stabilizer.reset();
   tip = null;
   publishLivePitch(null, null);
+  trailEpoch += 1;
+  publishedT = -Infinity;
+  liveTrail.value = { epoch: trailEpoch, samples: [] };
 }

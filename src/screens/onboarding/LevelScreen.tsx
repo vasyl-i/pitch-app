@@ -25,6 +25,7 @@ import NotesGradient from '../../../assets/svg/expreience-icons/NotesGradient';
 import { openFirstDay, rebuildPlanForLevel } from '../session/firstDay';
 import { OptionRow } from './ui/OptionRow';
 import { onboardingProgress } from './steps';
+import { AttentionIcon } from '../../../assets/svg';
 
 const OPTIONS: { id: LevelChoice; Icon: ComponentType<SvgProps> }[] = [
   { id: 'newbie', Icon: MicGradient },
@@ -79,7 +80,7 @@ function LevelQuestion({ onBack, progress, note, startsFirstDay, onSubmit }: {
       </View>
         {note !== undefined && (
             <View style={styles.note}>
-                <Ionicons name="sparkles" size={18} color={palette.accent} />
+                <AttentionIcon  />
                 <AppText variant="small" weight="medium" color={palette.accent} gradient={false} style={styles.noteText}>
                     {note}
                 </AppText>

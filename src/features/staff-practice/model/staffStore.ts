@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AttemptComparison, NoteResult, PhraseSummary, Verdict } from '@/entities/exercise';
-import { clearLivePitch, publishLivePitch } from './livePitchDisplay';
+import { clearLivePitch, publishLivePitch, publishTrail } from './livePitchDisplay';
 
 /**
  * A run is three stages of the same phrase, assistance falling away between
@@ -146,6 +146,7 @@ export const useStaffStore = create<StaffState>((set) => ({
   // the on-screen readout reads the shared values, not these fields — see livePitchDisplay
   setPitch: (p) => {
     publishLivePitch(p.liveMidi, p.liveCents);
+    if (p.trail) publishTrail(p.trail);
     set(p.trail !== undefined ? p : { liveMidi: p.liveMidi, liveCents: p.liveCents, liveRms: p.liveRms });
   },
   addResult: (result) =>

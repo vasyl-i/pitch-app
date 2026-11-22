@@ -8,7 +8,8 @@ import { useCanvasFont } from '@/shared/ui';
 import { useLinearTransform, usePhraseClock, useScrollTransform } from '../../lib/usePhraseClock';
 import { LABEL_MARGIN, usePianoRollLayout } from './usePianoRollLayout';
 import { useTargetRects } from './useTargetRects';
-import { useTrailPaths } from './useTrailPaths';
+import type { SharedValue } from 'react-native-reanimated';
+import { useLiveTrailPaths, type LiveTrailFeed } from './useTrailPaths';
 import { BeatLines, GuideTrailPaths, labelledPillWidth, PianoRollGrid, TargetBlocks } from './PianoRollLayers';
 import { NOTE_GAP } from './useTargetRects';
 import { LiveDot, type LivePitchValues } from './LiveDot';
@@ -25,9 +26,12 @@ export type { LivePitchValues };
  * hold its note name and sound, shows only part of itself and scrolls, on the UI thread too, keeping the playhead a little way in; the
  * pitch labels down the left stay put.
  */
-export function StaticPitchCanvas({ trail, live, currentTime, targets, sungNotes, rate = 1, bpm = 100, running = true, showNoteLabels = true, fitMidi, windowSec }: {
-  trail: { t: number; midi: number; cents: number | null }[];
-  live: LivePitchValues;
+export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate = 1, bpm = 100, running = true, showNoteLabels = true, fitMidi, windowSec }: {
+  /** the live pitch and the sung trail, as shared values: neither re-renders the canvas */
+  live: LivePitchValues & {
+    /** the newest sung samples, drawn as the trail on the UI thread (see useLiveTrailPaths) */
+    trail: SharedValue<LiveTrailFeed>;
+  };
   currentTime: number;
   targets: { start: number; duration: number; midi: number; lyric?: string }[];
   /** indices of the targets sung well so far, drawn filled */
@@ -85,7 +89,7 @@ export function StaticPitchCanvas({ trail, live, currentTime, targets, sungNotes
     () => (visible ? layout.beatLines.filter((b) => b.t >= visible.from && b.t <= visible.to) : layout.beatLines),
     [layout.beatLines, visible],
   );
-  const paths = useTrailPaths(trail, layout);
+  const paths = useLiveTrailPaths(live.trail, layout);
   // the playhead advances `rate` phrase-seconds per second: x = left margin + t · pxPerSec
   const time = usePhraseClock({ currentTime, rate, running, ready: layout.W > 0 });
   const playhead = useLinearTransform(time, layout.xOfTime(0), layout.pxPerSec);
