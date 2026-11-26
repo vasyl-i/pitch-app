@@ -5,24 +5,28 @@
  * The user never picks an exercise.
  */
 import {
-  catalogForTier,
-  fitLessonToBudget,
-  generateDailyLesson,
-  generateFixedLesson,
+  activityById,
+  sessionSeconds,
+  currentLevel,
+  generateProgramDay,
+  lessonStartedOn,
   nextGuidedStep,
+  programDayFor,
   useLearningStore,
   useLessonSessionStore,
   usePreferencesStore,
-  SLOT_LABELS,
   useLevelStore,
   lessonFromWeeklyPlan,
-  jsDateToWeekdayIndex,
   firstDayActiveOn,
   FIRST_DAY_ENTRIES,
+  GOAL_SKILLS,
+  type ProgramInput,
+  type ProgramTier,
+  type SkillId,
 } from '@/features/learning';
 import type { GuidedStep } from '@/features/learning';
-import { currentStreak, localDayKey, noteHeatmap, useProgressStore } from '@/features/progress';
-import { resolveEntitlements, useSubscriptionStore } from '@/features/subscription';
+import { useProgressStore } from '@/features/progress';
+import { isPremium, useSubscriptionStore } from '@/features/subscription';
 import { useProfileStore } from '@/entities/profile';
 import { t } from '@/shared/i18n';
 
@@ -30,102 +34,72 @@ export function todayKey(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-/** whether today's plan should be the adaptive one */
-function adaptiveUnlocked(): boolean {
-  return resolveEntitlements(useSubscriptionStore.getState().subscription)['adaptive-lessons'];
+/** the tier today's program is built for */
+export function programTier(): ProgramTier {
+  return isPremium(useSubscriptionStore.getState().subscription) ? 'premium' : 'free';
+}
+
+/** weakest skills Premium's program trains more often: practised, goal-aligned, lowest mastery first */
+const WEAK_SKILL_COUNT = 2;
+
+function weakSkills(): SkillId[] {
+  const { skills } = useLearningStore.getState();
+  const prefs = usePreferencesStore.getState().preferences;
+  const goal = new Set<SkillId>(prefs ? GOAL_SKILLS[prefs.primaryGoal] : []);
+  return (Object.entries(skills) as [SkillId, (typeof skills)[SkillId]][])
+    .filter(([id, state]) => state.exercisesCompleted > 0 && (goal.size === 0 || goal.has(id)))
+    .sort(([, a], [, b]) => a.mastery - b.mastery)
+    .slice(0, WEAK_SKILL_COUNT)
+    .map(([id]) => id);
+}
+
+/** everything the program reads from the live stores */
+export function programInput(): ProgramInput {
+  const { firstDay } = useLevelStore.getState();
+  const tier = programTier();
+  // scales and arpeggios climb a key per round, only as far as the voice goes
+  const { profile, autoTranspose } = useProfileStore.getState();
+  return {
+    // synced with the level, so every device builds the same program
+    seed: firstDay ? String(firstDay.startedAt) : 'pitch-coach',
+    level: currentLevel() ?? 'newbie',
+    tier,
+    goals: usePreferencesStore.getState().preferences?.improvementGoals,
+    weakSkills: tier === 'premium' ? weakSkills() : [],
+    range: autoTranspose ? (profile?.trainingRange ?? null) : null,
+  };
+}
+
+/** today's program day (from 1) */
+export function programDayToday(now = new Date()): number {
+  return programDayFor(todayKey(now), useLevelStore.getState().firstDay?.finishedOn ?? null);
 }
 
 /**
  * The key today's plan is snapshotted under.
  *
- * The tier is part of it deliberately: upgrading has to change Home *now*.
- * Keying on the date alone would leave someone who just paid staring at the
- * same fixed plan until tomorrow — the worst possible first minute of a
- * subscription. Lapsing regenerates for the same reason.
- *
- * The weekly plan hash is included so that editing the weekly plan in
- * Account → Weekly plan immediately refreshes Today's plan on Home.
- *
- * Other preferences go in by value, and only those the generators read.
- * Keying on `prefs.updatedAt` instead regenerated the plan — wiping today's
- * progress — on every unrelated write, including the server pull that
- * rewrites identical preferences on each launch.
+ * Once a day is started it stays as it is: a level or goal change applies
+ * from the next day, so practice is never reshuffled mid-session. The tier
+ * is the exception — someone who just paid sees Premium today (steps still
+ * in the new plan keep their progress, see `ensureDay`). Before the day is
+ * started, any change rebuilds it.
  */
 export function planKey(now = new Date()): string {
-  // the first day is the same fixed list whatever the preferences, so nothing
-  // else may regenerate it — not even the weekly plan its end builds
-  if (firstDayActiveOn(todayKey(now))) return `${todayKey(now)}:first-day`;
-  const prefs = usePreferencesStore.getState().preferences;
-  const weekday = jsDateToWeekdayIndex(now);
-  const dayEntries = prefs?.weeklyPlan?.[weekday];
-  const wpHash = dayEntries ? dayEntries.map((e) => e.activityId).join(',') : '';
-  const prefsHash = prefs
-    ? [
-        prefs.primaryGoal,
-        prefs.secondaryGoal,
-        prefs.dailyMinutes,
-        prefs.exerciseBalance,
-        prefs.preferredDifficulty,
-        [...(prefs.disabledExercises ?? [])].sort().join('+'),
-      ].join('|')
-    : '';
-  return `${todayKey(now)}:${adaptiveUnlocked() ? 'adaptive' : 'fixed'}:${wpHash}:${prefsHash}`;
+  const today = todayKey(now);
+  // the first day is the same fixed list whatever the preferences
+  if (firstDayActiveOn(today)) return `${today}:first-day`;
+  const input = programInput();
+  const prefix = `${today}:program:${input.tier}:`;
+  const current = useLessonSessionStore.getState().dayKey;
+  if (current?.startsWith(prefix) && lessonStartedOn(today)) return current;
+  return `${prefix}${input.level}:${[...(input.goals ?? [])].sort().join('+')}`;
 }
 
-/**
- * Generate today's lesson from the live stores (deterministic per day).
- *
- * Free gets the fixed beginner progression; Premium gets the adaptive
- * generator over the full catalog. Both return a `DailyLesson`, so everything
- * downstream — the snapshot store, the guided flow, Home — is identical
- * either way. Whichever picked the exercises, the day is then stretched to
- * the user's daily minutes with repetitions.
- */
+/** Generate today's lesson from the live stores (deterministic per day). */
 function generateToday() {
-  // the first day runs each exercise once, however long the singer's days are
+  // the first day runs each exercise once
   if (firstDayActiveOn(todayKey())) return lessonFromWeeklyPlan(todayKey(), [...FIRST_DAY_ENTRIES]);
-  const dailyMinutes = usePreferencesStore.getState().preferences?.dailyMinutes ?? 15;
-  // scales and arpeggios climb a key per round, only as far as the voice goes
-  const { profile, autoTranspose } = useProfileStore.getState();
-  const range = autoTranspose ? (profile?.trainingRange ?? null) : null;
-  return fitLessonToBudget(pickTodaysExercises(), dailyMinutes, range);
-}
-
-function pickTodaysExercises() {
-  const sessions = useProgressStore.getState().sessions;
-  const learning = useLearningStore.getState();
-  const prefs = usePreferencesStore.getState().preferences;
-
-  // Check for a custom weekly plan for today
-  const weekday = jsDateToWeekdayIndex(new Date());
-  const customEntries = prefs?.weeklyPlan?.[weekday];
-  if (customEntries && customEntries.length > 0) {
-    return lessonFromWeeklyPlan(todayKey(), customEntries);
-  }
-
-  if (!adaptiveUnlocked()) {
-    return generateFixedLesson({ dayKey: todayKey(), dailyMinutes: prefs?.dailyMinutes });
-  }
-
-  learning.ensureWeek(prefs);
-  const today = localDayKey(Date.now());
-  const minutesToday =
-    sessions.filter((s) => localDayKey(s.at) === today).reduce((sum, s) => sum + (s.durationSec ?? 0), 0) / 60;
-  const disabled = new Set(prefs?.disabledExercises ?? []);
-  const catalog = catalogForTier('premium').filter((a) => !disabled.has(a.id));
-
-  return generateDailyLesson({
-    dayKey: todayKey(),
-    prefs,
-    skills: learning.skills,
-    reviews: learning.reviews,
-    focus: useLearningStore.getState().weeklyFocus?.skill ?? null,
-    streak: currentStreak(sessions),
-    annotations: learning.annotations,
-    tendencies: noteHeatmap(sessions),
-    minutesPracticedToday: minutesToday,
-    catalog,
-  });
+  return generateProgramDay(programInput(), programDayToday(), todayKey());
 }
 
 /**
@@ -157,6 +131,32 @@ export function ensureTodaysLesson(ready?: () => void) {
     if (store.persist.hasHydrated()) arrive();
     else store.persist.onFinishHydration(arrive);
   }
+}
+
+/**
+ * Add a library exercise to today's practice only — the program itself is
+ * untouched, so it is gone tomorrow. Resolves to false when it is already
+ * waiting in today's plan (or isn't a lesson activity).
+ */
+export function addToToday(kind: GuidedStep['kind'], activityId: string, difficultyId?: string): Promise<boolean> {
+  return new Promise((resolve) =>
+    ensureTodaysLesson(() => {
+      const activity = activityById(kind, activityId);
+      if (!activity) return resolve(false);
+      resolve(
+        useLessonSessionStore.getState().addStep({
+          kind,
+          activityId,
+          difficultyId,
+          title: activity.title,
+          reason: t('learning.slots.added'),
+          estMinutes: activity.minutes,
+          estSeconds: sessionSeconds(activity),
+          totalRounds: activity.rounds,
+        }),
+      );
+    }),
+  );
 }
 
 /** the navigation calls the flow makes, structurally (any root-composite prop fits) */

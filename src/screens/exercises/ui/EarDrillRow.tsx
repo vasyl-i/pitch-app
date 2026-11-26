@@ -2,29 +2,29 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ExerciseDefinition } from '@/features/ear-training';
 import { AppText } from '@/shared/ui';
-import { palette, radii } from '@/shared/theme';
-import { ExerciseRowFrame } from './ExerciseRowFrame';
+import { palette, radii, whiteAlpha } from '@/shared/theme';
+import { ExerciseRowFrame, type MenuAnchor } from './ExerciseRowFrame';
 
 /** an ear-training drill, with its difficulty levels as chips under it */
-export const EarDrillRow = memo(function EarDrillRow({ drill, color, locked, onStart, onAdd, onLocked }: {
+export const EarDrillRow = memo(function EarDrillRow({ id, drill, locked, onStart, onLocked, onMenu }: {
+  /** the row's library id */
+  id: string;
   drill: ExerciseDefinition;
-  color: string;
   locked: boolean;
   onStart: (drillId: string, difficultyId: string | undefined) => void;
-  onAdd: (drillId: string, difficultyId: string | undefined) => void;
   onLocked: () => void;
+  /** the ⋮ menu, with the level picked on the row */
+  onMenu: (itemId: string, anchor: MenuAnchor, difficultyId: string | undefined) => void;
 }) {
   const [level, setLevel] = useState<string | undefined>(drill.defaultDifficulty ?? undefined);
 
   return (
     <ExerciseRowFrame
-      id={drill.id}
-      color={color}
       title={drill.title}
       description={drill.tagline}
       locked={locked}
       onPress={locked ? onLocked : () => onStart(drill.id, level)}
-      onAdd={() => onAdd(drill.id, level)}
+      onMenu={(anchor) => onMenu(id, anchor, level)}
     >
       {drill.difficulties && (
         <View style={styles.chips}>
@@ -38,7 +38,7 @@ export const EarDrillRow = memo(function EarDrillRow({ drill, color, locked, onS
                 onPress={() => setLevel(d.id)}
                 style={[styles.chip, selected && styles.selectedChip]}
               >
-                <AppText variant="caption" color={selected ? palette.accent : palette.textSecondary}>
+                <AppText variant="caption" color={selected ? palette.textPrimary : palette.textSecondary}>
                   {d.label}
                 </AppText>
               </Pressable>
@@ -52,6 +52,7 @@ export const EarDrillRow = memo(function EarDrillRow({ drill, color, locked, onS
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radii.pill, backgroundColor: palette.surface },
-  selectedChip: { backgroundColor: palette.accentTint },
+  // the same chip as the tempo picker (see TempoChips): selected is outlined
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent', backgroundColor: whiteAlpha(0.1) },
+  selectedChip: { backgroundColor: 'transparent', borderColor: whiteAlpha(0.4) },
 });

@@ -3,9 +3,6 @@ import type { exercises as en } from '../en/exercises';
 
 export const exercises: LocaleShape<typeof en> = {
   subtitle: 'Будь-яка вправа — у вашому темпі.',
-  addedTo: 'Додано на {{day}}',
-  addToPlan: 'Додати до плану на тиждень',
-  addToDay: 'Додати на день',
   best: 'найкраще {{score}}',
   speedA11y: 'Темп {{bpm}} ударів на хвилину',
   bpm: '{{bpm}} уд/хв',
@@ -15,6 +12,16 @@ export const exercises: LocaleShape<typeof en> = {
   wholeSong: 'Уся пісня',
   wholeSongA11y: 'Заспівати всю пісню',
   highToLow: 'Згори вниз',
-  alreadySet: 'Уже додано на {{day}}: {{count}}',
-  empty: 'Порожньо',
+  premium: {
+    subtitle: 'Необмежений доступ до вправ',
+    unlock: 'Відкрити',
+  },
+  menu: {
+    label: 'Більше дій',
+    addToToday: 'Додати до сьогодні',
+    about: 'Про вправу',
+    added: 'Додано до сьогоднішньої практики',
+    addedBody: 'Лише на сьогодні — ваш план не зміниться.',
+    alreadyAdded: 'Уже є в сьогоднішній практиці',
+  },
 };

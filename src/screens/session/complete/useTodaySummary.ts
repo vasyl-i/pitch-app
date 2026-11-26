@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { currentStreak, formatPracticeTime, localDayKey, useProgressStore } from '@/features/progress';
+import { currentStreak, localDayKey, perfectNoteCount, singingAccuracy, singingRhythm, useProgressStore } from '@/features/progress';
 
-/** today's practice so far: sessions, time, and the streak it extends */
+/** how today's practice went, over everything sung so far, and the streak it extends */
 export function useTodaySummary() {
   const sessions = useProgressStore((s) => s.sessions);
   return useMemo(() => {
@@ -9,7 +9,9 @@ export function useTodaySummary() {
     const todays = sessions.filter((s) => localDayKey(s.at) === key);
     return {
       count: todays.length,
-      time: formatPracticeTime(todays.reduce((sum, s) => sum + (s.durationSec ?? 0), 0)),
+      pitchAccuracy: singingAccuracy(todays),
+      perfectNotes: perfectNoteCount(todays),
+      rhythm: singingRhythm(todays),
       streak: currentStreak(sessions),
     };
   }, [sessions]);

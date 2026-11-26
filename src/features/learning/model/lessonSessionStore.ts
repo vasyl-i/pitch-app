@@ -12,15 +12,26 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { mmkvStorage } from '@/shared/lib/storage';
 import type { RoundScore } from '@/features/ear-training';
-import { CATALOG } from '../lib/catalog';
-import type { ActivityKind, DailyLesson, LessonSlot } from './types';
+import { activityById, CATALOG } from '../lib/catalog';
+import type { ActivityKind, DailyLesson, LessonFinale, LessonSlot } from './types';
 
 /**
  * Display title of a step in the current language. The persisted `title` is
  * a snapshot from when the plan was built, so prefer the live catalog entry.
  */
 export function guidedStepTitle(step: Pick<GuidedStep, 'kind' | 'activityId' | 'title'>): string {
-  return CATALOG.find((a) => a.kind === step.kind && a.id === step.activityId)?.title ?? step.title;
+  return activityById(step.kind, step.activityId)?.title ?? step.title;
+}
+
+/** slots of steps the singer added to today from the library (`extra-1`, `extra-2`…) */
+const EXTRA_PREFIX = 'extra-';
+export const isExtraSlot = (slot: LessonSlot): boolean => slot.startsWith(EXTRA_PREFIX);
+
+/** `extra` placed before the day's finale (the finale stays last), or at the end */
+function insertBeforeFinale(steps: GuidedStep[], extra: GuidedStep[]): GuidedStep[] {
+  if (extra.length === 0) return steps;
+  const at = steps.findIndex((s) => s.finale || s.slot === 'finale');
+  return at < 0 ? [...steps, ...extra] : [...steps.slice(0, at), ...extra, ...steps.slice(at)];
 }
 
 /** saved mid-exercise round progress for resumption */
@@ -44,6 +55,8 @@ export interface GuidedStep {
   estSeconds?: number;
   /** repetitions fitted to the day: ear rounds, or melody sung passes */
   totalRounds: number;
+  /** on the daily program's last step: how the finale is sung (absent on older plans) */
+  finale?: LessonFinale;
 }
 
 interface LessonSessionState {
@@ -66,6 +79,12 @@ interface LessonSessionState {
    * Regenerating on the same date keeps progress on steps that survive it.
    */
   ensureDay(dayKey: string, generate: () => DailyLesson): void;
+  /**
+   * add an exercise to today only (never to the program): it runs before the
+   * finale, and stays for the rest of the day. False when today's plan already
+   * has it still to do.
+   */
+  addStep(step: Omit<GuidedStep, 'slot'>): boolean;
   begin(slot: LessonSlot): void;
   /** mark the active step done and clear it */
   completeActive(): void;
@@ -104,7 +123,7 @@ export const useLessonSessionStore = create<LessonSessionState>()(
         const prev = get();
         if (prev.dayKey === dayKey) return;
         const lesson = generate();
-        const steps: GuidedStep[] = lesson.steps.map((s) => ({
+        const generated: GuidedStep[] = lesson.steps.map((s) => ({
           slot: s.slot,
           kind: s.activity.kind,
           activityId: s.activity.id,
@@ -114,11 +133,14 @@ export const useLessonSessionStore = create<LessonSessionState>()(
           estMinutes: s.estMinutes,
           estSeconds: s.estSeconds,
           totalRounds: s.rounds ?? s.activity.rounds,
+          ...(s.finale && { finale: s.finale }),
         }));
 
         // Same day, different inputs (tier change, preference edit): a step
         // that is still in the plan keeps its completion and partial progress
         const sameDay = prev.planDate === lesson.dayKey;
+        // what the singer added today stays through a rebuild
+        const steps = insertBeforeFinale(generated, sameDay ? prev.steps.filter((s) => isExtraSlot(s.slot)) : []);
         const survives = (slot: LessonSlot) => {
           const before = prev.steps.find((s) => s.slot === slot);
           const after = steps.find((s) => s.slot === slot);
@@ -138,6 +160,19 @@ export const useLessonSessionStore = create<LessonSessionState>()(
           activeSlot: null,
           partialProgress,
         });
+      },
+
+      addStep(step) {
+        const { steps, completedSlots } = get();
+        const pending = steps.some(
+          (s) => s.kind === step.kind && s.activityId === step.activityId && s.difficultyId === step.difficultyId && !completedSlots.includes(s.slot),
+        );
+        if (pending) return false;
+        const taken = new Set(steps.map((s) => s.slot));
+        let n = 1;
+        while (taken.has(`${EXTRA_PREFIX}${n}`)) n++;
+        set({ steps: insertBeforeFinale(steps, [{ ...step, slot: `${EXTRA_PREFIX}${n}` }]), updatedAt: Date.now() });
+        return true;
       },
 
       begin: (slot) => set({ activeSlot: slot }),

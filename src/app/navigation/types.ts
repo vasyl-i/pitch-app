@@ -22,6 +22,36 @@ export type ExercisesStackParamList = {
   ExercisesHub: undefined;
 };
 
+/** what the share screen turns into a story image */
+export type ShareStory =
+  | {
+      /** one phrase's result (from the results screen) */
+      kind: 'phrase';
+      title: string;
+      /** "Warm-up · 1 min · Easy" */
+      meta: string;
+      score: number;
+      avgCents: number;
+      rhythm: number;
+      stability: number;
+      notesOnPitch: number;
+      notesTotal: number;
+    }
+  | {
+      /** today's practice (from the practice-complete screen) */
+      kind: 'day';
+      /** for analytics: not on the image */
+      streak: number;
+      exerciseCount: number;
+      /** lesson steps done today */
+      steps: number;
+      /** 0–100, null when nothing was sung */
+      pitchAccuracy: number | null;
+      perfectNotes: number;
+      /** 0–100, null when no piano-roll exercise was sung */
+      rhythm: number | null;
+    };
+
 /** A Progress-tab number with a history to chart: a skill's mastery, or an all-time count. */
 export type HistoryMetric = SkillId | 'perfect-notes' | 'practice-days' | 'practice-time';
 
@@ -73,10 +103,12 @@ export type RootStackParamList = {
   /** the level question, asked once of a singer who onboarded before it existed */
   LevelCheck: undefined;
   /** an ear/voice drill session; guided steps auto-advance the daily lesson */
-  EarSession: { exerciseId: string; difficultyId?: string; guided?: boolean };
+  /** `intro`: the drill's info screen first (its ⋮ → About); otherwise it starts at once */
+  EarSession: { exerciseId: string; difficultyId?: string; guided?: boolean; intro?: boolean };
   /** a staff-practice melody session */
   /** `whole`: sing the whole song rather than its excerpt (library only, never a lesson step) */
-  MelodyPractice: { exerciseId: string; guided?: boolean; whole?: boolean };
+  /** `intro: false` skips the info screen (a library row tap starts singing at once) */
+  MelodyPractice: { exerciseId: string; guided?: boolean; whole?: boolean; intro?: boolean };
   /** singing along to an uploaded instrumental against its detected key */
   InstrumentalSing: { trackId: string };
   /** end-of-lesson summary for the guided flow */
@@ -96,24 +128,14 @@ export type RootStackParamList = {
   LearningPreferences: undefined;
   ExerciseSettings: undefined;
   WeeklyPlan: undefined;
-  ExercisePicker: { dayIndex: number };
   SoundSettings: undefined;
   LanguageSettings: undefined;
   ManageSubscription: undefined;
   VocalMonitor: undefined;
-  HissExercise: undefined;
-  /** a phrase result as an Instagram-story image (from the results screen) */
-  ShareResult: {
-    title: string;
-    /** "Warm-up · 1 min · Easy" */
-    meta: string;
-    score: number;
-    avgCents: number;
-    rhythm: number;
-    stability: number;
-    notesOnPitch: number;
-    notesTotal: number;
-  };
+  /** `intro: false` skips the explanation and starts listening at once (a library row tap) */
+  HissExercise: { intro?: boolean } | undefined;
+  /** a phrase result or the day's practice as an Instagram-story image */
+  ShareResult: ShareStory;
   VocalRangeSettings: undefined;
   RedetectLow: undefined;
   RedetectHigh: { low: DetectionResult };

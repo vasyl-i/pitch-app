@@ -7,21 +7,20 @@ import { DirectionChips, resolveSpeed, SpeedChips, speedLevelsFor, useSpeedStore
 import { AppText } from '@/shared/ui';
 import { palette, radii, spacing } from '@/shared/theme';
 import { formatKeyName, useTranslation } from '@/shared/i18n';
-import { ExerciseRowFrame } from './ExerciseRowFrame';
+import { ExerciseRowFrame, type MenuAnchor } from './ExerciseRowFrame';
 
 /** a melody or scale: best score as stars, and its remembered tempo (and a scale's direction) */
-export const MelodyRow = memo(function MelodyRow({ exercise, color, locked, best, premium, onPress, onAdd, onLocked, onWholeSong }: {
+export const MelodyRow = memo(function MelodyRow({ exercise, locked, best, premium, onPress, onLocked, onWholeSong, onMenu }: {
   exercise: Exercise;
-  color: string;
   locked: boolean;
   best: number | undefined;
   premium: boolean;
   onPress: (exerciseId: string) => void;
-  onAdd: (exerciseId: string) => void;
   /** a free user tapped a Premium exercise or speed */
   onLocked: () => void;
   /** sing the whole song; offered only when the exercise is an excerpt of one */
   onWholeSong: (exerciseId: string) => void;
+  onMenu: (itemId: string, anchor: MenuAnchor) => void;
 }) {
   // the tempo it runs at, preview and singing alike — remembered per exercise
   const picked = useSpeedStore((s) => s.speeds[exercise.id]);
@@ -36,13 +35,11 @@ export const MelodyRow = memo(function MelodyRow({ exercise, color, locked, best
 
   return (
     <ExerciseRowFrame
-      id={exercise.id}
-      color={color}
       title={exercise.title}
       description={`${exercise.source} · ${formatKeyName(exercise.key)}`}
       locked={locked}
       onPress={locked ? onLocked : () => onPress(exercise.id)}
-      onAdd={() => onAdd(exercise.id)}
+      onMenu={(anchor) => onMenu(exercise.id, anchor)}
       infoFooter={best !== undefined && <BestScore score={best} />}
     >
       <SpeedChips

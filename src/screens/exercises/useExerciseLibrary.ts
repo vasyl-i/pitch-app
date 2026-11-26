@@ -4,12 +4,11 @@ import { EXERCISES, type ExerciseDefinition } from '@/features/ear-training';
 import { CATALOG } from '@/features/learning';
 import { bestScores, useProgressStore } from '@/features/progress';
 import { useEntitlement, usePaywall, usePremiumStatus } from '@/features/subscription';
-import { categoryColors } from '@/shared/theme';
 
 export type LibraryItem =
-  | { kind: 'breath'; id: string; color: string; locked: false }
-  | { kind: 'drill'; id: string; drill: ExerciseDefinition; color: string; locked: boolean }
-  | { kind: 'melody'; id: string; exercise: Exercise; color: string; locked: boolean };
+  | { kind: 'breath'; id: string; locked: false }
+  | { kind: 'drill'; id: string; drill: ExerciseDefinition; locked: boolean }
+  | { kind: 'melody'; id: string; exercise: Exercise; locked: boolean };
 
 export interface LibrarySection {
   key: string;
@@ -26,8 +25,7 @@ const premiumIds = (kind: 'ear' | 'melody') =>
 /**
  * Everything the practice library lists, as list sections: the ear drills,
  * then the melody exercises grouped by category, each row with whether it is
- * locked for this user and its icon colour (one per row, cycling in order
- * down the page).
+ * locked for this user.
  */
 export function useExerciseLibrary(drillsLabel: string, breathLabels: { label: string; tagline: string }) {
   const sessions = useProgressStore((s) => s.sessions);
@@ -39,17 +37,14 @@ export function useExerciseLibrary(drillsLabel: string, breathLabels: { label: s
   const library = useMemo((): LibrarySection[] => {
     const premiumEar = premiumIds('ear');
     const premiumMelody = premiumIds('melody');
-    let colorIndex = 0;
-    const nextColor = () => categoryColors[colorIndex++ % categoryColors.length];
-
     // the long "sss" opens the library, as it opens a voice lesson; free, and
-    // not a lesson activity, so it has no add-to-plan
+    // not a lesson activity, so it can't be added to today
     const breath: LibrarySection = {
       key: 'breath',
       label: breathLabels.label,
       tagline: breathLabels.tagline,
       allLocked: false,
-      data: [{ kind: 'breath', id: 'breath-sss', color: nextColor(), locked: false }],
+      data: [{ kind: 'breath', id: 'breath-sss', locked: false }],
     };
 
     const drills: LibrarySection = {
@@ -60,7 +55,6 @@ export function useExerciseLibrary(drillsLabel: string, breathLabels: { label: s
         kind: 'drill',
         id: `ear:${drill.id}`,
         drill,
-        color: nextColor(),
         locked: !isPremium && premiumEar.has(drill.id),
       })),
     };
@@ -83,8 +77,7 @@ export function useExerciseLibrary(drillsLabel: string, breathLabels: { label: s
             kind: 'melody',
             id: exercise.id,
             exercise,
-            color: nextColor(),
-            locked: !isPremium && premiumMelody.has(exercise.id),
+                locked: !isPremium && premiumMelody.has(exercise.id),
           })),
         },
       ];

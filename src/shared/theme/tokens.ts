@@ -100,6 +100,7 @@ export const palette = {
   inkMuted: '#3D3E42',
   /** dark text on the accent */
   inkOnAccent: '#171B08',
+  inkOnAccent2: '#111111',
 
   white: '#ffffff',
   black: '#000000',
@@ -257,7 +258,7 @@ export type TextWeight = 'regular' | 'medium' | 'bold' | 'black';
 type TextColorRole = 'textPrimary' | 'textSecondary' | 'textFaint';
 
 /**
- * The type scale every `AppText` draws from — ten steps, each a size, a line
+ * The type scale every `AppText` draws from — eleven steps, each a size, a line
  * height, a default weight and a default colour. Sizes in between are not
  * part of the system: pick the nearest step and change `weight`/`color`
  * rather than nudging the size.
@@ -283,6 +284,8 @@ export const textVariants = {
   small: { fontSize: 14, lineHeight: 18, weight: 'medium', color: 'textSecondary' },
   /** meta text, hints, legends */
   caption: { fontSize: 12, lineHeight: 16, weight: 'regular', color: 'textFaint' },
+  /** pill badges only (Premium): too small for anything meant to be read */
+  tag: { fontSize: 8, lineHeight: 10, weight: 'regular', color: 'textPrimary' },
 } as const satisfies Record<
   string,
   { fontSize: number; lineHeight: number; weight: TextWeight; color: TextColorRole; letterSpacing?: number }

@@ -17,7 +17,6 @@ import { NetworkSync } from './sync/NetworkSync';
 import { SyncManager } from './sync/SyncManager';
 import { ReminderSync } from './sync/ReminderSync';
 import { TrialReminderSync } from './sync/TrialReminderSync';
-import { WeeklyPlanSync } from './sync/WeeklyPlanSync';
 import { UserPropertiesSync } from './sync/UserPropertiesSync';
 
 export default function App() {
@@ -39,7 +38,6 @@ export default function App() {
               <SyncManager />
               <ReminderSync />
               <TrialReminderSync />
-              <WeeklyPlanSync />
               <UserPropertiesSync />
               <PasswordResetRedirect />
               <RootNavigator />

@@ -41,12 +41,32 @@ export interface Exercise {
   hint?: string;
   notes: TargetNote[];
   /**
+   * Notes sounded and shown ahead of a part of the phrase so the singer hears
+   * where it starts (a range run's next key). Never sung to, graded or counted:
+   * apart from `notes` so nothing that reads those ever sees them.
+   */
+  previewNotes?: TargetNote[];
+  /**
+   * How many of `notes` the listen step sounds, for an exercise too long to
+   * hear through first (a range run: its first key). Absent: all of them.
+   */
+  demoNoteCount?: number;
+  /**
    * The whole song, when `notes` is only part of it (a verse, a verse and its
    * chorus). Sung only on request from the library — never in a lesson.
    */
   fullNotes?: TargetNote[];
   /** the UI languages it is offered in; absent means every language */
   languages?: readonly Language[];
+  /**
+   * Its place in the daily lesson, when that differs from what its category
+   * implies (see `programSlotOf` in the learning program). Rarely needed:
+   * category, difficulty and pattern decide the slot for everything else.
+   */
+  slot?: ExerciseSlot;
 }
+
+/** the sung places of the daily lesson (the ear slots hold ear drills) */
+export type ExerciseSlot = 'warmUp' | 'breath' | 'technique' | 'cooldown';
 
 export type { ExerciseCategory };

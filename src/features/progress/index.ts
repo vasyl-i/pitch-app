@@ -12,7 +12,9 @@ export {
 export type { AttemptSubject, AttemptScores, GradedNote, PhraseLike } from './lib/record';
 export {
   isSungSession,
+  perfectNoteCount,
   singingAccuracy,
+  singingRhythm,
   LISTENING_ONLY_EXERCISE_IDS,
   noteHeatmap,
   totalStars,

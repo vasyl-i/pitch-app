@@ -7,7 +7,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from '@/shared/ui';
-import { palette, radii, spacing } from '@/shared/theme';
+import { palette, radii, spacing, whiteAlpha } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import { isPremiumSpeed, speedBpm, type ScaleDirection, type SpeedLevel } from '../model/speedStore';
 
@@ -51,7 +51,7 @@ export function SpeedChips({
             style={[styles.chip, locked && styles.iconChip, isSelected && styles.selected]}
           >
             {locked && <Ionicons name="lock-closed" size={10} color={palette.textFaint} />}
-            <AppText variant="caption" color={isSelected ? palette.accent : locked ? palette.textFaint : palette.textSecondary}>
+            <AppText variant="caption" color={isSelected ? palette.textPrimary : locked ? palette.textFaint : palette.textSecondary}>
               {compact ? speedBpm(bpm, level) : t('exercises.bpm', { bpm: speedBpm(bpm, level) })}
             </AppText>
           </Pressable>
@@ -92,9 +92,9 @@ export function DirectionChips({
             onPress={() => onChange(id)}
             style={[styles.chip, styles.iconChip, isSelected && styles.selected]}
           >
-            <Ionicons name={icon} size={compact ? 14 : 11} color={isSelected ? palette.accent : palette.textSecondary} />
+            <Ionicons name={icon} size={compact ? 14 : 11} color={isSelected ? palette.textPrimary : palette.textSecondary} />
             {!compact && (
-              <AppText variant="caption" color={isSelected ? palette.accent : palette.textSecondary}>
+              <AppText variant="caption" color={isSelected ? palette.textPrimary : palette.textSecondary}>
                 {label}
               </AppText>
             )}
@@ -107,7 +107,8 @@ export function DirectionChips({
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radii.pill, backgroundColor: palette.surface },
-  selected: { backgroundColor: palette.accentTint },
+  // the border is always there (clear when unselected) so picking never shifts the row
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent', backgroundColor: whiteAlpha(0.1) },
+  selected: { backgroundColor: 'transparent', borderColor: whiteAlpha(0.4) },
   iconChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

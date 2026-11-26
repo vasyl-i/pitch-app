@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Toast from 'react-native-toast-message';
-import type { RootScreenProps } from '@/app/navigation/types';
+import type { RootScreenProps, ShareStory } from '@/app/navigation/types';
 import { useEntitlement } from '@/features/subscription';
 import { AppText, BackButton, Screen } from '@/shared/ui';
 import { palette, radii, spacing, whiteAlpha } from '@/shared/theme';
@@ -10,36 +10,22 @@ import { formatDate, useTranslation } from '@/shared/i18n';
 import { offPitchWords } from '@/shared/lib/pitchWords';
 import { track } from '@/shared/lib/analytics';
 import { availableShareTargets, shareViewAsImage, shareViewTo, type ShareTarget } from '@/shared/lib/shareImage';
-import { STORY_H, STORY_W, StoryCard } from './StoryCard';
+import { StoryCard } from './StoryCard';
+import { DayStoryCard } from './DayStoryCard';
+import { STORY_H, STORY_W } from './StoryBackdrop';
 
 /**
- * A phrase result as an Instagram-story image: a preview of exactly what will
- * be shared, and Share. Sharing (or a dismissed share sheet) returns to the
- * results.
+ * A phrase result, or the day's practice, as an Instagram-story image: a
+ * preview of exactly what will be shared, and the apps to share it to.
+ * Sharing returns to the screen that opened it.
  */
 export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareResult'>) {
   const { t } = useTranslation();
   const p = route.params;
-  const precise = useEntitlement('precise-pitch-numbers');
   const cardRef = useRef<View>(null);
   const [sharing, setSharing] = useState(false);
   const [box, setBox] = useState({ width: 0, height: 0 });
-
-  const result = useMemo(
-    () => ({
-      title: p.title,
-      meta: p.meta,
-      score: p.score,
-      // raw cents are Premium; the free tier gets words
-      pitch: precise ? t('staff.summary.metaDeviation', { cents: Math.round(p.avgCents) }) : offPitchWords(p.avgCents),
-      rhythm: p.rhythm,
-      stability: p.stability,
-      notesOnPitch: p.notesOnPitch,
-      notesTotal: p.notesTotal,
-      date: formatDate(new Date(), { day: 'numeric', month: 'long' }),
-    }),
-    [p, precise, t],
-  );
+  const fileName = p.kind === 'day' ? 'pitchgym-progress' : 'pitchgym-result';
 
   // the card keeps its real size (so it snapshots at full story resolution)
   // and is scaled down to fit the preview area
@@ -56,7 +42,8 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
   }, []);
 
   const finish = (via: string) => {
-    track('result_card_shared', { score: p.score, via });
+    if (p.kind === 'day') track('share_card_shared', { streak: p.streak, exercises: p.exerciseCount, via });
+    else track('result_card_shared', { score: p.score, via });
     navigation.goBack();
   };
   const failed = () => Toast.show({ type: 'error', text1: t('session.complete.shareFailed') });
@@ -65,7 +52,7 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
   const shareTo = async (target: ShareTarget) => {
     if (sharing) return;
     setSharing(true);
-    const outcome = await shareViewTo(target, cardRef, 'pitchgym-result');
+    const outcome = await shareViewTo(target, cardRef, fileName);
     setSharing(false);
     if (outcome === 'shared') finish(target);
     else if (outcome === 'failed') failed();
@@ -75,7 +62,7 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
   const shareMore = async () => {
     if (sharing) return;
     setSharing(true);
-    const shared = await shareViewAsImage(cardRef, 'pitchgym-result');
+    const shared = await shareViewAsImage(cardRef, fileName);
     setSharing(false);
     if (shared) finish('sheet');
     else failed();
@@ -85,7 +72,7 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
     <Screen>
       <View style={styles.header}>
         <BackButton onPress={navigation.goBack} />
-        <AppText variant="label">{t('staff.share.title')}</AppText>
+        <AppText variant="label">{p.kind === 'day' ? t('session.complete.shareTitle') : t('staff.share.title')}</AppText>
       </View>
 
       <View style={styles.preview} onLayout={(e: LayoutChangeEvent) => setBox(e.nativeEvent.layout)}>
@@ -97,7 +84,7 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
                 { left: (STORY_W * scale - STORY_W) / 2, top: (STORY_H * scale - STORY_H) / 2, transform: [{ scale }] },
               ]}
             >
-              <StoryCard ref={cardRef} result={result} />
+              {p.kind === 'day' ? <DayStoryCard ref={cardRef} day={p} /> : <PhraseStory ref={cardRef} story={p} />}
             </View>
           </View>
         )}
@@ -112,6 +99,30 @@ export function ShareResultScreen({ navigation, route }: RootScreenProps<'ShareR
     </Screen>
   );
 }
+
+const today = () => formatDate(new Date(), { day: 'numeric', month: 'long' });
+
+/** a phrase result's card, its pitch stat in words (or cents, for Premium) */
+const PhraseStory = forwardRef<View, { story: Extract<ShareStory, { kind: 'phrase' }> }>(function PhraseStory({ story: p }, ref) {
+  const { t } = useTranslation();
+  const precise = useEntitlement('precise-pitch-numbers');
+  const result = useMemo(
+    () => ({
+      title: p.title,
+      meta: p.meta,
+      score: p.score,
+      // raw cents are Premium; the free tier gets words
+      pitch: precise ? t('staff.summary.metaDeviation', { cents: Math.round(p.avgCents) }) : offPitchWords(p.avgCents),
+      rhythm: p.rhythm,
+      stability: p.stability,
+      notesOnPitch: p.notesOnPitch,
+      notesTotal: p.notesTotal,
+      date: today(),
+    }),
+    [p, precise, t],
+  );
+  return <StoryCard ref={ref} result={result} />;
+});
 
 type IconName = keyof typeof Ionicons.glyphMap;
 

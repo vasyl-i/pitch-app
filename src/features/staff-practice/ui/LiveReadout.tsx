@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
 import { AnimatedText } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
-import { centsColor, centsText, hzText, liveMidi, shownNoteText } from '../model/livePitchDisplay';
+import { useTranslation } from '@/shared/i18n';
+import { centsColor, centsText, liveMidi, shownNoteText } from '../model/livePitchDisplay';
 
 const { textFaint, textPrimary } = palette;
 const NOTE_WIDTH = 72;
@@ -15,6 +16,12 @@ const NOTE_WIDTH = 72;
  * holds through small excursions across a boundary; the cents are raw.
  */
 export function LiveReadout({ showHz = false }: { showHz?: boolean }) {
+  const { t } = useTranslation();
+  // e.g. '220 Hz', written here so it costs nothing where it isn't shown; '' while silent
+  const hzTemplate = t('pitch.hz', { value: '#' });
+  const hzText = useDerivedValue(() =>
+    Number.isNaN(liveMidi.value) ? '' : hzTemplate.replace('#', `${Math.round(440 * Math.pow(2, (liveMidi.value - 69) / 12))}`),
+  );
   // faint while silent
   const noteColor = useDerivedValue<string>(() => (Number.isNaN(liveMidi.value) ? textFaint : textPrimary));
 

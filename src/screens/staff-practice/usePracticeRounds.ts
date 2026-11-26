@@ -1,22 +1,33 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  buildRangeRun,
   categoryRepeats,
-  exercises,
   fitToRange,
   keyLadder,
   keyRoom,
+  melodyById,
   nextSweepKey,
   odeToJoy,
   randomKey,
+  rangeRunBaseId,
   transposeExercise,
   wholeSong,
+  type Exercise,
   type KeyDirection,
 } from '@/entities/exercise';
 import { useProfileStore } from '@/entities/profile';
 import { directionFor, speedFor, useSpeedStore, type ScaleDirection, type SpeedLevel } from '@/features/staff-practice';
-import { useLessonSessionStore } from '@/features/learning';
+import { useLessonSessionStore, type LessonFinale } from '@/features/learning';
 import { isPremium, useSubscriptionStore } from '@/features/subscription';
 import { useTranslation } from '@/shared/i18n';
+
+/** the exercise behind an id; a lesson's range run in the keys its plan chose */
+function resolveExercise(id: string, finale: LessonFinale | undefined): Exercise {
+  const baseId = rangeRunBaseId(id);
+  const base = baseId === null ? undefined : melodyById(baseId);
+  if (base && finale?.mode === 'range-run' && finale.shape) return buildRangeRun(base, finale.shape);
+  return melodyById(id) ?? odeToJoy;
+}
 
 /**
  * Which key each round is sung in, and how the rounds advance.
@@ -34,9 +45,9 @@ import { useTranslation } from '@/shared/i18n';
  * range learning, and a mid-run range update must not change the key and
  * remount the run the singer is in the middle of.
  */
-export function usePracticeRounds(exerciseId: string, guided: boolean, whole = false) {
+export function usePracticeRounds(exerciseId: string, guided: boolean, whole = false, finale?: LessonFinale) {
   const { t } = useTranslation();
-  const found = exercises.find((e) => e.id === exerciseId) ?? odeToJoy;
+  const found = useMemo(() => resolveExercise(exerciseId, finale), [exerciseId, finale]);
   // the whole song in place of its excerpt: same exercise, same stats, every note
   const original = useMemo(() => (whole && wholeSong(found)) || found, [found, whole]);
   const [range] = useState(() => useProfileStore.getState().profile?.trainingRange ?? null);

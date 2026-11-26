@@ -1,15 +1,18 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { MetronomeButton, speedBpm, useSpeedStore } from '@/features/staff-practice';
+import type { Exercise } from '@/entities/exercise';
+import { MetronomeButton, speedBpm, useSpeedStore, type RunMode } from '@/features/staff-practice';
 import { AppText, BackButton, ProgressBar } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
+import { useRunProgress } from './useRunProgress';
 
 /** back, the exercise and where this run sits (step, key, round, tempo), the settings gear and the metronome switch */
-export function SessionHeader({ title, context, bpm, rate, progress, onBack, onSettings }: {
+export function SessionHeader({ title, context, bpm, rate, exercise, mode, onBack, onSettings }: {
   title: string;
-  /** how far through the exercise, 0–1 */
-  progress: number;
+  /** what the progress bar runs over */
+  exercise: Exercise;
+  mode: RunMode;
   /** the step / key / round line, before the tempo */
   context: string;
   bpm: number;
@@ -42,10 +45,15 @@ export function SessionHeader({ title, context, bpm, rate, progress, onBack, onS
       <MetronomeButton on={metronome} onToggle={() => useSpeedStore.getState().setMetronome(!metronome)} />
     </View>
     <View style={styles.progress}>
-      <ProgressBar progress={progress} height={4} color={palette.progressFill} />
+      <RunProgressBar exercise={exercise} mode={mode} />
     </View>
     </View>
   );
+}
+
+/** on its own, so the playhead re-renders this bar and not the screen (and its full-screen canvases) around it */
+function RunProgressBar({ exercise, mode }: { exercise: Exercise; mode: RunMode }) {
+  return <ProgressBar progress={useRunProgress(exercise, mode)} height={4} color={palette.progressFill} />;
 }
 
 const styles = StyleSheet.create({

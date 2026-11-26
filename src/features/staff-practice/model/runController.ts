@@ -58,7 +58,8 @@ import { createDeliveryLag } from '../lib/deliveryLag';
 import type { StaffStatus, SungSample } from './staffStore';
 
 const UI_UPDATE_MS = 33;
-const TRAIL_SECONDS = 6;
+/** the solo pass counts as silent when nothing was sung for this long (phrase time) as `SILENCE_TIMEOUT_MS` runs out */
+const SILENT_SECONDS = 6;
 /** grade a note only once the playhead is clear of it */
 const GRADE_LAG_SEC = 0.05;
 /** while the jump guard holds a frame back the live pitch stays put, but not for longer than this */
@@ -111,8 +112,8 @@ export interface RunStore {
     activeNote: number;
     currentTargetMidi: number | null;
   }): void;
-  /** written only by microphone frames — trail is optional so it can update at a lower rate */
-  setPitch(patch: { liveMidi: number | null; liveCents: number | null; liveRms: number; trail?: SungSample[] }): void;
+  /** written only by microphone frames; `trail` holds only the samples sung since the last call */
+  setPitch(patch: { liveMidi: number | null; liveCents: number | null; trail: readonly SungSample[] }): void;
   addResult(result: NoteResult): void;
   setAccompaniedSummary(summary: PhraseSummary): void;
   setSummary(summary: PhraseSummary, comparison: AttemptComparison | null): void;
@@ -148,6 +149,12 @@ export interface RunControllerOptions {
    * singing along and then singing it unaided would triple a long song.
    */
   singAlongOnly?: boolean;
+  /**
+   * A sing-along-only run that still opens with the listen stage: the demo
+   * sounds it (a song) or a section of it (a range run), then the "your turn"
+   * card leads into the sing-along.
+   */
+  listenFirst?: boolean;
   /**
    * Go from the demonstration straight to the solo pass, with no sing-along
    * between. Defaults to the SKIP_ACCOMPANIED_STAGE feature flag; tests set
@@ -199,21 +206,24 @@ export function createRunController({
   onStageFailed,
   cueSolo,
   singAlongOnly = false,
+  listenFirst = false,
   skipAccompanied = SKIP_ACCOMPANIED_STAGE,
   now = Date.now,
 }: RunControllerOptions): RunController {
   // one evaluator per scored attempt: same engine, same exercise, two
   // independent tallies so the comparison comes from identical maths
-  const accompaniedEvaluator = createPhraseEvaluator(exercise.notes);
-  const soloEvaluator = createPhraseEvaluator(exercise.notes);
+  const accompaniedEvaluator = createPhraseEvaluator(exercise.notes, exercise.previewNotes);
+  const soloEvaluator = createPhraseEvaluator(exercise.notes, exercise.previewNotes);
   const gate = new NativeVoiceGate();
   const shouldUpdateUi = createThrottle(UI_UPDATE_MS);
-  /** Trail store updates at a lower rate — path rebuilds are expensive. */
-  // the canvas draws the trail from a shared value (see publishTrail), so it
-  // can follow every UI tick without re-rendering anything
-  const TRAIL_STORE_MS = UI_UPDATE_MS;
-  const shouldUpdateTrail = createThrottle(TRAIL_STORE_MS);
-  const trail: SungSample[] = [];
+  /** samples sung since the last `setPitch`, which sends only these */
+  let freshTrail: SungSample[] = [];
+  /** phrase time of the last sung sample this stage */
+  let lastSungT = -Infinity;
+  const clearTrail = () => {
+    freshTrail = [];
+    lastSungT = -Infinity;
+  };
   const delivery = createDeliveryLag();
   /**
    * Drops the detector's stray readings (out-of-band pitches, unconfirmed
@@ -321,7 +331,7 @@ export function createRunController({
     if (!(await prepareStage(next))) return;
     stage = next;
     store.clearStageFeedback();
-    trail.length = 0;
+    clearTrail();
     delivery.reset();
     jumpGuard.reset();
     lastFrameT = -Infinity;
@@ -337,7 +347,7 @@ export function createRunController({
     tick();
   };
 
-  /** stage 2 → praise beat → stage 3 */
+  /** the "your turn" card, then the stage it leads into: the solo pass, or the sing-along of a run that is only that */
   const beginTransition = () => {
     stage = 'transition';
     store.setStatus('transition');
@@ -345,7 +355,8 @@ export function createRunController({
     stageTimer = setTimeout(() => {
       stageTimer = null;
       if (disposed) return;
-      beginSoloStage();
+      if (singAlongOnly) startPlaybackStage('accompanied', 'accompanied', accompaniment);
+      else beginSoloStage();
     }, TRANSITION_MS);
   };
 
@@ -353,7 +364,7 @@ export function createRunController({
     if (!(await prepareStage('solo'))) return;
     stage = 'solo';
     store.clearStageFeedback();
-    trail.length = 0;
+    clearTrail();
     delivery.reset();
     jumpGuard.reset();
     lastFrameT = -Infinity;
@@ -369,7 +380,7 @@ export function createRunController({
       silenceTimer = null;
       if (disposed || !solo.playing) return;
       // Check if anyone actually sang during the solo
-      if (trail.length === 0) {
+      if (lastSungT < solo.currentTime() - SILENT_SECONDS) {
         solo.stop();
         stage = 'idle';
         store.setStatus('no-input');
@@ -391,8 +402,6 @@ export function createRunController({
     released: readonly GuardedPitch<number>[],
     at: number,
     ui: boolean,
-    trailDue: boolean,
-    rms: number,
   ) => {
     // a note is final only once no frame still awaiting confirmation could
     // belong to it — so the live verdict and the summary always agree
@@ -416,25 +425,38 @@ export function createRunController({
       const noteIdx = activeNoteAt(sungT);
       liveCents = noteIdx >= 0 ? centsToTarget(midi, exercise.notes[noteIdx].midi) : null;
       evaluator.addFrame(sungT, midi);
-      trail.push({ t: sungT, midi, cents: liveCents });
+      freshTrail.push({ t: sungT, midi, cents: liveCents });
+      lastSungT = sungT;
     }
-    while (trail.length && trail[0].t < t - TRAIL_SECONDS) trail.shift();
+    const publish = (midi: number | null) => {
+      store.setPitch({ liveMidi: midi, liveCents, trail: freshTrail });
+      freshTrail = [];
+    };
 
     const last = released[released.length - 1];
     if (last) {
       lastReleasedAt = at;
-      if (ui) store.setPitch({ liveMidi: last.midi, liveCents, liveRms: rms, ...(trailDue && { trail: [...trail] }) });
+      if (ui) publish(last.midi);
       return;
     }
     // a frame held for confirmation, or a trill's momentary dropout, leaves
     // the live pitch where it was, briefly
     if (at - lastReleasedAt <= Math.max(held ? LIVE_HOLD_MS : 0, dropoutBridgeMs)) return;
-    if (ui) store.setPitch({ liveMidi: null, liveCents: null, liveRms: rms, ...(trailDue && { trail: [...trail] }) });
+    if (ui) publish(null);
   };
 
   const referenceFinished = () => {
     if (disposed || stage !== 'listen') return;
     demo.stop();
+
+    if (singAlongOnly) {
+      // straight to the card: the demo may be only a section, and a gap here
+      // would run the playhead on into the next one with nothing sounding
+      if (tickTimer) clearTimeout(tickTimer);
+      tickTimer = null;
+      beginTransition();
+      return;
+    }
 
     if (skipAccompanied) {
       // Skip the accompanied stage — go straight to solo via transition
@@ -476,13 +498,13 @@ export function createRunController({
       accompaniedVoicedFrames = 0;
       accompaniedReached = 0;
       concluded = false;
-      trail.length = 0;
+      clearTrail();
       // the gate deliberately keeps its learned noise floor across a restart —
       // the room hasn't changed, and relearning it wastes the quiet beat the
       // stage gaps give us
   
       store.reset();
-      if (singAlongOnly) startPlaybackStage('accompanied', 'accompanied', accompaniment);
+      if (singAlongOnly && !listenFirst) startPlaybackStage('accompanied', 'accompanied', accompaniment);
       else startPlaybackStage('listen', 'listen', demo);
     },
 
@@ -557,7 +579,6 @@ export function createRunController({
       const gatedNatively = frame.voiced !== undefined;
       const isVoice = gatedNatively ? frame.voiced! : gate.accept(frame.rms, rawMidi, at);
       const ui = shouldUpdateUi(at);
-      const trailDue = shouldUpdateTrail(at);
 
       // stage 1 is a demonstration: the microphone is ignored completely, and
       // no verdict, pitch or score may come out of it
@@ -578,12 +599,12 @@ export function createRunController({
       if (stage === 'accompanied') {
         if (released.length) heardVoiceInAccompanied = true;
         accompaniedVoicedFrames += released.length;
-        gradeFrame(accompaniedEvaluator, t, released, at, ui, trailDue, frame.rms);
+        gradeFrame(accompaniedEvaluator, t, released, at, ui);
         return;
       }
 
       soloVoicedFrames += released.length;
-      gradeFrame(soloEvaluator, t, released, at, ui, trailDue, frame.rms);
+      gradeFrame(soloEvaluator, t, released, at, ui);
     },
 
     dispose() {

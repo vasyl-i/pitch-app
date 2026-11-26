@@ -1,8 +1,8 @@
 /**
  * Header toggle for the haptic metronome — the same blurred circle as the
- * back button it sits across from, lit in the accent while it is on.
+ * back button it sits across from, its icon lit in the accent while it is on.
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Metronome from '../../../../assets/svg/Metronome';
 import { useTheme } from '@/shared/theme';
@@ -19,13 +19,12 @@ export function MetronomeButton({ on, onToggle }: { on: boolean; onToggle: () =>
       onPress={onToggle}
       style={({ pressed }) => [
         styles.button,
-        { borderRadius: radii.pill, borderColor: on ? palette.accent : palette.outline },
+        { borderRadius: radii.pill, borderColor: palette.outline },
         pressed && { opacity: 0.7 },
       ]}
     >
       <BlurView intensity={blur.card} tint="dark" style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]} />
-      {on && <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.accentTint }]} />}
-      <Metronome width={20} height={19} color={on ? palette.accent : palette.textSecondary} />
+      <Metronome width={16} height={15} color={on ? palette.accent : palette.textSecondary} />
     </Pressable>
   );
 }

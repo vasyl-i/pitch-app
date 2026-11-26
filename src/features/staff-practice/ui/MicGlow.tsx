@@ -6,8 +6,11 @@
  * Voice-reactive intensity and pitch-tier coloring are temporarily disabled.
  * The glow appears at a constant subtle opacity as a visual signal that the
  * app is listening for the singer's voice.
+ *
+ * Memoised: a Skia canvas redraws whenever it re-renders, and a full-screen
+ * blur is the most expensive thing here to draw.
  */
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { BlurMask, Canvas, Path, Skia } from '@shopify/react-native-skia';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -23,7 +26,7 @@ const BLUR = 10;
 /** corner radius of the frame's inner edge; the larger, the rounder the glow's corners */
 const CORNER_RADIUS = 56;
 
-export function MicGlow() {
+export const MicGlow = memo(function MicGlow() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const style = useAnimatedStyle(() => ({
     opacity: micActive.value ? STATIC_OPACITY : 0,
@@ -56,7 +59,7 @@ export function MicGlow() {
       </Canvas>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

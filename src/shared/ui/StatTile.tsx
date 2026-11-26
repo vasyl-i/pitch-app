@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { palette, spacing } from '@/shared/theme';
 import { AppText } from './AppText';
 
@@ -11,12 +11,14 @@ import { AppText } from './AppText';
  * accuracy") — a deliberate exception to sentence case, applied here so the
  * shared strings stay capitalised where they are titles.
  */
-export function StatTile({ icon, value, label, onPress, accessibilityHint }: {
+export function StatTile({ icon, value, label, onPress, accessibilityHint, style }: {
   icon: ReactNode;
   value: string;
   label: string;
   onPress?: () => void;
   accessibilityHint?: string;
+  /** layout only */
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
     <Pressable
@@ -25,7 +27,7 @@ export function StatTile({ icon, value, label, onPress, accessibilityHint }: {
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, style, pressed && styles.pressed]}
     >
       {icon}
       <View style={styles.text}>

@@ -11,7 +11,6 @@ import {
   LearningPreferencesScreen,
   ExerciseSettingsScreen,
   WeeklyPlanScreen,
-  ExercisePickerScreen,
   SoundSettingsScreen,
   LanguageSettingsScreen,
   ReminderSettingsScreen,
@@ -88,7 +87,6 @@ export function RootNavigator() {
       <RootStack.Screen name="LearningPreferences" component={LearningPreferencesScreen} />
       <RootStack.Screen name="ExerciseSettings" component={ExerciseSettingsScreen} />
       <RootStack.Screen name="WeeklyPlan" component={WeeklyPlanScreen} />
-      <RootStack.Screen name="ExercisePicker" component={ExercisePickerScreen} />
       <RootStack.Screen name="SoundSettings" component={SoundSettingsScreen} />
       <RootStack.Screen name="LanguageSettings" component={LanguageSettingsScreen} />
       <RootStack.Screen name="ManageSubscription" component={ManageSubscriptionScreen} />

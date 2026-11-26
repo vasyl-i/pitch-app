@@ -19,6 +19,7 @@ interface ScreenEntry {
 const RANGE_MOCK = { low: { midi: 43, confidence: 0.9 }, high: { midi: 67, confidence: 0.9 } };
 
 const SHARE_RESULT_MOCK = {
+  kind: 'phrase' as const,
   title: 'Major pentatonic scale',
   meta: 'Scales, arpeggios & warm-ups · 1 min · Easy',
   score: 86,
@@ -56,8 +57,8 @@ const SCREENS: ScreenEntry[] = [
   { label: '🌬️ Breath (hiss) exercise', onPress: (n) => n.navigate('HissExercise') },
   { label: '🎵 Melody Practice (lip trill)', onPress: (n) => n.navigate('MelodyPractice', { exerciseId: 'lip-trill-five' }) },
   { label: '📤 Share result (story image)', onPress: (n) => n.navigate('ShareResult', SHARE_RESULT_MOCK) },
+  { label: '📤 Share day (story image)', onPress: (n) => n.navigate('ShareResult', { kind: 'day', streak: 12, exerciseCount: 5, steps: 7, pitchAccuracy: 60, perfectNotes: 25, rhythm: 82 }) },
   { label: '🧭 Journey area (pitch)', onPress: (n) => n.navigate('Main', { screen: 'ProgressTab', params: { screen: 'JourneyArea', params: { category: 'pitch' } } }) },
-  { label: '🗓️ Exercise picker (day 1)', onPress: (n) => n.navigate('ExercisePicker', { dayIndex: 0 }) },
 
   // Components without a route of their own (level result, banners, sheets)
   { label: '🧩 Component previews (level result…)', onPress: (n) => n.navigate('DevComponents') },
@@ -66,7 +67,7 @@ const SCREENS: ScreenEntry[] = [
   { label: '⏰ Reminder Settings', onPress: (n) => n.navigate('ReminderSettings') },
   { label: '📚 Learning Preferences', onPress: (n) => n.navigate('LearningPreferences') },
   { label: '🎛️ Exercise Settings', onPress: (n) => n.navigate('ExerciseSettings') },
-  { label: '📅 Weekly Plan', onPress: (n) => n.navigate('WeeklyPlan') },
+  { label: '📅 Coming up', onPress: (n) => n.navigate('WeeklyPlan') },
   { label: '🔊 Sound Settings', onPress: (n) => n.navigate('SoundSettings') },
   { label: '🌐 Language Settings', onPress: (n) => n.navigate('LanguageSettings') },
   { label: '💳 Manage Subscription', onPress: (n) => n.navigate('ManageSubscription') },

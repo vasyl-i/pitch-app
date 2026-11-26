@@ -1,6 +1,6 @@
 /**
- * A single exercise card in the daily exercises list. Shows an icon square,
- * title, difficulty, and status/accuracy on the right. Card-style with
+ * A single exercise card in the daily exercises list. Shows its library section's
+ * cat, title, difficulty, and status/accuracy on the right. Card-style with
  * translucent surface background.
  */
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -8,11 +8,11 @@ import type { GuidedStep } from '@/features/learning';
 import { SLOT_LABELS, guidedStepTitle } from '@/features/learning';
 import type { TodayExerciseStat } from '@/features/progress';
 import { AppText, ProgressCircle } from '@/shared/ui';
-import { palette, spacing } from '@/shared/theme';
+import { spacing } from '@/shared/theme';
 import { formatApproxDuration, useTranslation } from '@/shared/i18n';
 import { todayColor } from '../todayPalette';
 import { EXERCISE_DESCRIPTIONS } from './exerciseIcons';
-import { ExerciseIcon } from '../../exercises/ui/ExerciseIcon';
+import { SectionCat, sectionOf } from '../../exercises/ui/SectionCat';
 
 type StepStatus = 'completed' | 'in-progress' | 'ready' | 'upcoming';
 
@@ -37,7 +37,7 @@ export function ExerciseRow({ step, status, partialRounds, onPress }: {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={done && styles.done}>
-        <ExerciseIcon id={step.activityId} size={ICON_SIZE} radius={14} color={palette.iconWell} />
+        <SectionCat section={sectionOf(step.kind, step.activityId)} size={ICON_SIZE} />
       </View>
 
       <View style={[styles.text, done && styles.done]}>

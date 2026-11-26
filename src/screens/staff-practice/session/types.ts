@@ -5,7 +5,7 @@ import type { RootScreenProps } from '@/app/navigation/types';
 export interface StaffSessionProps {
   navigation: RootScreenProps<'MelodyPractice'>['navigation'];
   guided: boolean;
-  /** the whole song, sung along once from start to end (see `singAlongOnly`) */
+  /** the whole song, sung along once from start to end, or a range run (see `runMode`) */
   whole: boolean;
   exercise: Exercise;
   /** semitones this round is moved from the authored key */

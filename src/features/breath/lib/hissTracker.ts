@@ -5,6 +5,7 @@
  * audio and knows nothing of React or the mic.
  *
  *   calibrating → waiting → hissing → done
+ *        │  (a hiss already going when calibration ends is dated back to its start)
  *        ↓                    ↓ (shorter than MIN_ATTEMPT_MS: a false start)
  *     tooNoisy             waiting
  *
@@ -17,6 +18,28 @@ import type { HissFeatures } from '@/features/pitch-detection';
 /** how long the room is listened to before the exercise starts */
 export const CALIBRATION_MS = 1000;
 /**
+ * A hiss heard during calibration is the singer, not the room: those frames
+ * are left out of the floor, and calibration runs on (up to this long) until
+ * it has heard enough of the room itself. Without this, starting the "sss"
+ * straight away measured the hiss as the room, the threshold landed near the
+ * hiss's own level, and the timer started late and stopped as soon as the
+ * hiss softened.
+ */
+export const CALIBRATION_MAX_MS = 2500;
+/** this much room (not hiss) is enough for a floor */
+const MIN_ROOM_MS = 250;
+/**
+ * A hiss-shaped frame this loud is never the room. A quiet room's mic hiss
+ * sits at 0.002–0.003; a soft /s/ at arm's length measured ~0.013.
+ */
+const CLEAR_HISS = 0.01;
+/**
+ * The floor is this low percentile of the room frames, not the median, so a
+ * stray breath or the first moments of a hiss still slipping through cannot
+ * lift it. A steady room barely differs between the two.
+ */
+const FLOOR_PERCENTILE = 0.3;
+/**
  * A hiss must stand this far above the room's own high-frequency level (the
  * median over calibration). ×3 is about +10dB: the mic's self-noise and a
  * quiet room sit around 0.002–0.003, a soft /s/ at arm's length measured
@@ -25,6 +48,14 @@ export const CALIBRATION_MS = 1000;
 const FLOOR_MULTIPLE = 3;
 /** the threshold never drops below this, however quiet the room */
 const MIN_LEVEL = 0.004;
+/**
+ * Once the hiss is going it only has to stay this far above the room (×2,
+ * +6dB) to keep going: the end of a breath is softer than its start, and the
+ * same threshold both ways cut the tail off.
+ */
+const SUSTAIN_FLOOR_MULTIPLE = 2;
+/** the sustain threshold never drops below this (the mic's own hiss sits at 0.002–0.003) */
+const MIN_SUSTAIN_LEVEL = 0.003;
 /**
  * A room whose high-frequency floor is already this loud leaves no room for
  * a hiss to stand out (its threshold would be above a normal /s/).
@@ -67,11 +98,16 @@ export interface HissTracker {
   readonly state: HissState;
 }
 
+/** the spectral shape of a hiss, whatever its level */
+const isShaped = (f: HissFeatures) => f.zcr >= MIN_ZCR && f.hfRatio >= MIN_HF_RATIO;
+
 export function createHissTracker(): HissTracker {
   let phase: HissPhase = 'calibrating';
   let startedAt: number | null = null;
-  const floorSamples: number[] = [];
+  /** every calibration frame, kept to find a hiss already under way when it ends */
+  const calibration: { at: number; f: HissFeatures }[] = [];
   let threshold = MIN_LEVEL;
+  let sustainThreshold = MIN_SUSTAIN_LEVEL;
   let waitingSince = 0;
   let onsetAt: number | null = null;
   let hissStart = 0;
@@ -89,26 +125,63 @@ export function createHissTracker(): HissTracker {
     onsetAt = null;
   }
 
+  /**
+   * A hiss that began during calibration: its onset is dated back to its
+   * first frame, so the timer, when it starts, already counts it.
+   */
+  function resumeHissFromCalibration() {
+    const hissyAt = (i: number) => isShaped(calibration[i].f) && calibration[i].f.level >= threshold;
+    const endAt = calibration[calibration.length - 1].at;
+    let i = calibration.length - 1;
+    while (i >= 0 && !hissyAt(i)) i--;
+    // only a run reaching the end of calibration is still going
+    if (i < 0 || endAt - calibration[i].at > ONSET_GAP_MS) return;
+    lastHissAt = calibration[i].at;
+    let start = lastHissAt;
+    for (let j = i - 1; j >= 0; j--) {
+      if (hissyAt(j)) start = calibration[j].at;
+      else if (start - calibration[j].at > ONSET_GAP_MS) break;
+    }
+    onsetAt = start;
+  }
+
   function push(f: HissFeatures, at: number): HissState {
     if (phase === 'done' || phase === 'tooNoisy') return state;
     if (startedAt === null) startedAt = at;
 
     if (phase === 'calibrating') {
-      floorSamples.push(f.level);
-      if (at - startedAt < CALIBRATION_MS) return emit(at, 0);
-      const sorted = [...floorSamples].sort((a, b) => a - b);
-      const floor = sorted[Math.floor(sorted.length / 2)];
+      calibration.push({ at, f });
+      const room = calibration.filter((c) => !isShaped(c.f) || c.f.level < CLEAR_HISS);
+      // frames are ~12ms apart: the room's share of the time so far
+      const roomMs = ((at - startedAt) * room.length) / calibration.length;
+      const elapsed = at - startedAt;
+      if (elapsed < CALIBRATION_MS || (roomMs < MIN_ROOM_MS && elapsed < CALIBRATION_MAX_MS)) return emit(at, 0);
+      if (roomMs < MIN_ROOM_MS) {
+        // hiss all along: a hissing room, or a singer who never paused — either way no floor
+        phase = 'tooNoisy';
+        return emit(at, 0);
+      }
+      const sorted = room.map((c) => c.f.level).sort((a, b) => a - b);
+      const floor = sorted[Math.floor(sorted.length * FLOOR_PERCENTILE)];
       if (floor > TOO_NOISY_FLOOR) {
         phase = 'tooNoisy';
         return emit(at, 0);
       }
       threshold = Math.max(MIN_LEVEL, floor * FLOOR_MULTIPLE);
+      sustainThreshold = Math.min(threshold, Math.max(MIN_SUSTAIN_LEVEL, floor * SUSTAIN_FLOOR_MULTIPLE));
       startWaiting(at);
+      resumeHissFromCalibration();
+      if (onsetAt !== null && at - onsetAt >= ONSET_MS) {
+        phase = 'hissing';
+        hissStart = onsetAt;
+        return emit(at, 0, at - hissStart);
+      }
       return emit(at, 0);
     }
 
-    const shaped = f.zcr >= MIN_ZCR && f.hfRatio >= MIN_HF_RATIO;
-    const hissy = shaped && f.level >= threshold;
+    const shaped = isShaped(f);
+    // a softer level keeps a hiss going than starts one
+    const hissy = shaped && f.level >= (phase === 'hissing' ? sustainThreshold : threshold);
     // the meter shows a hiss's loudness only: a voice, however loud, reads 0,
     // and so does the room (its floor sits at a third of the threshold)
     const strength = shaped ? Math.max(0, Math.min(1, (f.level - threshold / 2) / (threshold * 3.5))) : 0;

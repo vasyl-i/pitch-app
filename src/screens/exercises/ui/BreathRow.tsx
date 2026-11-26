@@ -4,16 +4,18 @@ import { AppText } from '@/shared/ui';
 import { palette } from '@/shared/theme';
 import { formatNumber, useTranslation } from '@/shared/i18n';
 import { useBreathBest } from '@/features/breath';
-import { ExerciseRowFrame } from './ExerciseRowFrame';
+import { ExerciseRowFrame, type MenuAnchor } from './ExerciseRowFrame';
 
 /** the long-"sss" breath exercise, with the personal best under it */
-export const BreathRow = memo(function BreathRow({ id, color, onPress }: { id: string; color: string; onPress: () => void }) {
+export const BreathRow = memo(function BreathRow({ id, onPress, onMenu }: {
+  id: string;
+  onPress: () => void;
+  onMenu: (itemId: string, anchor: MenuAnchor) => void;
+}) {
   const { t } = useTranslation();
   const best = useBreathBest();
   return (
     <ExerciseRowFrame
-      id={id}
-      color={color}
       title={t('breath.title')}
       description={t('breath.rowDescription')}
       infoFooter={
@@ -24,6 +26,7 @@ export const BreathRow = memo(function BreathRow({ id, color, onPress }: { id: s
         )
       }
       onPress={onPress}
+      onMenu={(anchor) => onMenu(id, anchor)}
     />
   );
 });

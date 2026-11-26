@@ -35,6 +35,26 @@ export const learning = {
     review: 'Review',
     challenge: 'Challenge',
     cooldown: 'Cool down',
+    breath: 'Breath',
+    technique: 'Technique',
+    ear: 'Ear training',
+    finale: 'Finale',
+    /** a step the singer added to today from the library */
+    added: 'Added by you',
+  },
+  program: {
+    reasons: {
+      warmUp: 'wakes up your voice gently before anything harder',
+      breath: 'long, steady notes build breath support',
+      technique: 'today’s technique work, matched to your level',
+      techniqueWeak: '{{skill}} is your weakest area right now — this trains it',
+      ear: 'trains your ear between sung exercises',
+      earListening: 'a listening drill — a short rest for your voice',
+      finaleSong: 'finish with a song you can enjoy',
+      finaleWholeSong: 'the whole song in one go, sung along with the music',
+      finaleRangeRun: 'one long run up through your range and back down',
+    },
+    beltSafety: 'Stop if your throat feels tight. Power comes from breath, not from pushing.',
   },
   genres: {
     pop: 'Pop',

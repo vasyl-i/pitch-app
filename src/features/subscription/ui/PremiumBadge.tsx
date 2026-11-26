@@ -1,4 +1,4 @@
-/** The small accent pill that marks a Premium surface. */
+/** The small lime pill that marks a Premium surface: the word, then a lock (or sparkles once unlocked). */
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, radii, spacing } from '@/shared/theme';
@@ -9,10 +9,10 @@ export function PremiumBadge({ label, locked = false }: { label?: string; locked
   const { t } = useTranslation();
   return (
     <View style={styles.badge}>
-      <Ionicons name={locked ? 'lock-closed' : 'sparkles'} size={9} color={palette.accentSecondary} />
-      <AppText variant="caption" weight="medium" color={palette.accentSecondary}>
+      <AppText variant="tag" color={palette.inkOnAccent2}>
         {label ?? t('subscription.premium')}
       </AppText>
+      <Ionicons name={locked ? 'lock-closed' : 'sparkles'} size={8} color={palette.inkOnAccent2} />
     </View>
   );
 }
@@ -23,9 +23,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     alignSelf: 'flex-start',
-    backgroundColor: palette.premiumTint,
+    backgroundColor: palette.accent,
   },
 });

@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import LottieView from 'lottie-react-native';
-import type { Exercise } from '@/entities/exercise';
+import { soundedNotes, type Exercise } from '@/entities/exercise';
+import { isGated } from '@/features/learning';
 import { speedLevelsFor, useMelodyPreview } from '@/features/staff-practice';
 import { AppText, BackButton, Button, Screen } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
@@ -38,7 +40,8 @@ export function ExerciseIntro({ exercise, minutes, onBack, onStart }: {
   onStart: () => void;
 }) {
   const { t } = useTranslation();
-  const preview = useMelodyPreview(exercise.notes, previewRate(exercise));
+  const sounded = useMemo(() => soundedNotes(exercise), [exercise]);
+  const preview = useMelodyPreview(sounded, previewRate(exercise));
   const meta = useExerciseMeta(exercise, minutes);
 
   return (
@@ -53,6 +56,12 @@ export function ExerciseIntro({ exercise, minutes, onBack, onStart }: {
       <AppText variant="body" color={palette.textSecondary}>
         {exercise.hint ?? HOW_TO_SING[exercise.category]}
       </AppText>
+      {isGated(exercise) && (
+        // power singing: always say when to stop
+        <AppText variant="small" color={palette.textSecondary} style={styles.safety}>
+          {t('learning.program.beltSafety')}
+        </AppText>
+      )}
 
       <View style={styles.art}>
         <LottieView source={LOVE_IT as unknown as { uri: string }} autoPlay loop style={styles.mascot} />
@@ -72,6 +81,7 @@ export function ExerciseIntro({ exercise, minutes, onBack, onStart }: {
 const styles = StyleSheet.create({
   meta: { marginTop: spacing.xl },
   title: { marginTop: spacing.sm, marginBottom: spacing.md },
+  safety: { marginTop: spacing.sm },
   art: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mascot: { width: MASCOT_SIZE, height: MASCOT_SIZE },
   start: { marginTop: spacing.md },

@@ -32,6 +32,11 @@ export const staff: PtLocaleShape<typeof en> = {
     listen: 'Ouça o exemplo',
     stopListening: 'Parar',
   },
+  headphones: {
+    title: 'Coloque os auscultadores',
+    body: 'Sem auscultadores, o microfone pode captar a música em vez da sua voz. Vamos garantir que a ouvimos bem!',
+    go: 'Vamos lá',
+  },
   share: {
     title: 'Partilhe o seu resultado',
     action: 'Partilhar',
@@ -45,6 +50,8 @@ export const staff: PtLocaleShape<typeof en> = {
   settings: 'Definições',
   restart: 'Reiniciar',
   skipPreview: 'Saltar',
+  previewNote: 'Exemplo',
+  listenNote: 'Ouça',
   howTo: {
     sovt: 'Mantenha o som pequeno e fácil. Isto é um aquecimento, não uma atuação.',
     warmup: 'Cante cada nota com o som indicado nela, num volume confortável. Passe de nota para nota com suavidade.',
@@ -62,7 +69,7 @@ export const staff: PtLocaleShape<typeof en> = {
   },
   metronome: 'Metrónomo',
   noInputTitle: 'Não ouvimos ninguém a cantar.',
-  noInputBody: 'Verifique o microfone e experimente — primeiro ouve a melodia e depois canta-a sozinho.',
+  noInputBody: 'Verifique o microfone e experimente — primeiro ouve a melodia e depois canta-a.',
   singAgain: 'Cantar outra vez',
   singItAgain: 'Cante outra vez',
   nextRound: 'Próxima ronda',
@@ -71,6 +78,7 @@ export const staff: PtLocaleShape<typeof en> = {
     title: 'Agora é a sua vez!',
     firstNote: 'Esta é a sua primeira nota — comece por ela.',
     onYourOwn: 'Cante a melodia sozinho.',
+    singAlong: 'Cante com a melodia.',
   },
   summary: {
     listen: 'Ouvir a minha gravação',

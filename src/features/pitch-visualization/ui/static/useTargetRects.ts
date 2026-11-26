@@ -6,12 +6,17 @@ import type { PianoRollLayout } from './usePianoRollLayout';
 type Target = { start: number; duration: number; midi: number; lyric?: string };
 
 /** a note's pill height, as a share of its row */
-const PILL_HEIGHT = 0.8;
+export const PILL_HEIGHT = 0.8;
 /** px between consecutive notes */
 export const NOTE_GAP = 3;
 
+/** the note sounding at phrase time `t`, -1 for none */
+export function activeNoteIndex(notes: readonly Target[], t: number): number {
+  return notes.findIndex((n) => t >= n.start && t < n.start + n.duration);
+}
+
 /**
- * Each target note's pill, the one under `currentTime` marked active and the
+ * Each target note's pill, the one at `activeIdx` marked active and the
  * ones sung well marked `sung`; rebuilt only when those change. With `visible` (a scrolling roll), only the
  * notes overlapping that stretch of phrase time are built — a whole song has
  * hundreds, and every block is a few Skia nodes.
@@ -19,13 +24,13 @@ export const NOTE_GAP = 3;
 export function useTargetRects(
   targets: Target[],
   layout: PianoRollLayout,
-  currentTime: number,
+  /** the note under the playhead (see activeNoteIndex), -1 for none */
+  activeIdx: number,
   visible?: { from: number; to: number },
   /** indices of the notes already sung well, drawn filled */
   sungNotes?: ReadonlySet<number>,
 ) {
   const language = currentLanguage();
-  const activeIdx = targets.findIndex((n) => currentTime >= n.start && currentTime < n.start + n.duration);
   return useMemo(() => {
     if (!targets.length || !layout.W) return [];
     return targets.flatMap((note, i) => {

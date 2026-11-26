@@ -1,13 +1,10 @@
 import { forwardRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { AppText, CatScoreBoard } from '@/shared/ui';
-import { gradient, palette, radii, spacing, whiteAlpha } from '@/shared/theme';
+import { palette, radii, spacing, whiteAlpha } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
+import { StoryBackdrop, storyStyles } from './StoryBackdrop';
 
-/** the card's own size, in points: 9:16, an Instagram story. At 3× it snapshots to 1080 × 1920 */
-export const STORY_W = 360;
-export const STORY_H = 640;
 const BOARD_W = 250;
 
 export interface StoryResult {
@@ -32,10 +29,10 @@ export interface StoryResult {
 export const StoryCard = forwardRef<View, { result: StoryResult }>(function StoryCard({ result: r }, ref) {
   const { t } = useTranslation();
   return (
-    <View ref={ref} collapsable={false} style={styles.card}>
-      <Backdrop />
+    <View ref={ref} collapsable={false} style={storyStyles.card}>
+      <StoryBackdrop />
 
-      <View style={styles.top}>
+      <View style={storyStyles.top}>
         <AppText variant="label" weight="bold" color={palette.accent} gradient={false}>
           {/* rules-ok: the app's name, never translated */}
           PitchGym
@@ -91,40 +88,7 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-/**
- * The app's backdrop (see AppBackground) in SVG: the same elliptical burst
- * from above the top edge, lime through violet into the dark.
- */
-function Backdrop() {
-  const [inner, middle, outer] = gradient.screenBg;
-  return (
-    <Svg style={StyleSheet.absoluteFill} width={STORY_W} height={STORY_H}>
-      <Defs>
-        <RadialGradient id="bg" cx="0.5" cy="-0.8" rx="1" ry="1.44" fx="0.5" fy="-0.8" gradientUnits="objectBoundingBox">
-          <Stop offset="0" stopColor={inner} />
-          <Stop offset="0.3125" stopColor={middle} />
-          <Stop offset="1" stopColor={outer} />
-        </RadialGradient>
-      </Defs>
-      <Rect width={STORY_W} height={STORY_H} fill={palette.background} />
-      <Rect width={STORY_W} height={STORY_H} fill="url(#bg)" />
-    </Svg>
-  );
-}
-
 const styles = StyleSheet.create({
-  // story safe zones: the app's own header and reply bar cover the top and bottom ~8%
-  card: {
-    width: STORY_W,
-    height: STORY_H,
-    paddingHorizontal: 28,
-    paddingTop: 44,
-    paddingBottom: 52,
-    justifyContent: 'space-between',
-    backgroundColor: palette.background,
-    overflow: 'hidden',
-  },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   exercise: { gap: 2 },
   score: { alignItems: 'center' },
   yourScore: { marginBottom: spacing.sm },

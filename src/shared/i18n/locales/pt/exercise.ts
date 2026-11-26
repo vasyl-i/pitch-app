@@ -14,6 +14,10 @@ export const exercise: PtLocaleShape<typeof en> = {
     wrong: 'Nota errada',
     missed: 'Falhada',
   },
+  rangeRun: {
+    title: '{{title}}: subir e descer',
+    source: 'Por todo o seu registo e de volta para baixo',
+  },
   comparison: {
     improved: 'Excelente! Cantou ainda melhor sem a guia.',
     held: 'Muito bem! Está quase pronto para cantar sozinho.',

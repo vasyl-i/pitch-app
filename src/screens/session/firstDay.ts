@@ -1,7 +1,7 @@
 /**
  * The first practice day: the fixed list every new singer starts with, which
- * measures the level of someone who wasn't sure of it, and whose end builds
- * the weekly plan for their level and goals.
+ * measures the level of someone who wasn't sure of it; the daily program
+ * starts the day after it ends.
  *
  * Today shows it (see `lessonFlow`'s `pickTodaysExercises`) until all of it
  * is done — the same list again the next day if it's left unfinished.
@@ -11,29 +11,22 @@ import { Alert } from 'react-native';
 import { CommonActions, type NavigationProp } from '@react-navigation/native';
 import {
   FIRST_DAY_EXERCISES,
-  LEVEL_DAILY_MINUTES,
   LEVEL_EXPERIENCE,
-  availableActivityKeys,
   currentLevel,
-  currentPlanFit,
   detectingLevel,
   firstDayScore,
-  generateDefaultWeeklyPlan,
-  jsDateToWeekdayIndex,
-  lessonStartedOn,
   levelForScore,
-  mergeRebuiltPlan,
+  sessionMinutes,
   useLessonSessionStore,
   useLevelStore,
   usePreferencesStore,
   type SingingLevel,
 } from '@/features/learning';
 import { useProgressStore } from '@/features/progress';
-import { isPremium, useSubscriptionStore } from '@/features/subscription';
 import { t } from '@/shared/i18n';
 import { track } from '@/shared/lib/analytics';
 import type { RootScreenProps, RootStackParamList } from '@/app/navigation/types';
-import { ensureTodaysLesson, todayKey } from './lessonFlow';
+import { ensureTodaysLesson, programTier, todayKey } from './lessonFlow';
 
 /** each first-day exercise's latest score since the first day began, less `except` */
 function firstDayScores(except?: string): number[] {
@@ -70,32 +63,21 @@ export function onLastFirstDayStep(): boolean {
 }
 
 /**
- * A fresh weekly plan for the singer's level and goals, its days as long as
- * the level calls for (`LEVEL_DAILY_MINUTES`). Days
- * they arranged by hand stay theirs, and so does today once it's started
- * (see `mergeRebuiltPlan`).
+ * Settle the singer's level: the `experience` preference the coach reads and
+ * the day's length (`sessionMinutes`, kept in preferences for display and
+ * sync). The program itself needs nothing stored: it is rebuilt from the
+ * level each day (see `lessonFlow`'s `generateToday`), and a day already
+ * started keeps its plan.
  */
-export function rebuildPlanForLevel(level: SingingLevel | null = currentLevel()) {
-  const { preferences, setPreferences } = usePreferencesStore.getState();
-  const tier = isPremium(useSubscriptionStore.getState().subscription) ? 'premium' : 'free';
-  // the day's length follows the level; without one, whatever was set before
-  const dailyMinutes = level ? LEVEL_DAILY_MINUTES[level] : (preferences?.dailyMinutes ?? LEVEL_DAILY_MINUTES.newbie);
-  const fresh = generateDefaultWeeklyPlan(dailyMinutes, tier, Math.random, { ...currentPlanFit(), level });
-  const now = new Date();
-  const weeklyPlan = preferences?.weeklyPlan
-    ? mergeRebuiltPlan(fresh, preferences.weeklyPlan, {
-        today: jsDateToWeekdayIndex(now),
-        todayStarted: lessonStartedOn(todayKey(now)),
-        available: availableActivityKeys(tier),
-      })
-    : fresh;
-  setPreferences({ weeklyPlan, dailyMinutes, ...(level && { experience: LEVEL_EXPERIENCE[level] }) });
+export function applyLevel(level: SingingLevel | null = currentLevel()) {
+  const dailyMinutes = sessionMinutes(level, programTier());
+  usePreferencesStore.getState().setPreferences({ dailyMinutes, ...(level && { experience: LEVEL_EXPERIENCE[level] }) });
 }
 
 /**
  * Ends the first day once all of today's first-day steps are done: settles
  * the level of a singer who wasn't sure (from the scores, unless the level
- * card already saved it) and builds their weekly plan.
+ * card already saved it); the program starts tomorrow.
  */
 export function finishFirstDayIfDone() {
   const level = useLevelStore.getState();
@@ -105,7 +87,7 @@ export function finishFirstDayIfDone() {
   if (planDate !== day || steps.length === 0 || !steps.every((s) => completedSlots.includes(s.slot))) return;
   if (detectingLevel(level)) level.setDetected(levelForScore(firstDayScore(firstDayScores())));
   useLevelStore.getState().finishFirstDay(day);
-  rebuildPlanForLevel();
+  applyLevel();
   track('first_day_completed', { level: currentLevel() ?? 'unknown', chosen: level.choice !== 'unsure' });
 }
 

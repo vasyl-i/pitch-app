@@ -10,7 +10,7 @@
 import { useEffect, useRef } from 'react';
 import { InteractionManager } from 'react-native';
 import { AudioManager } from 'react-native-audio-api';
-import { categoryRepeats, isSemiOccluded, type Exercise, type PhraseSummary } from '@/entities/exercise';
+import { categoryRepeats, demoNotes, isSemiOccluded, soundedNotes, type Exercise, type PhraseSummary } from '@/entities/exercise';
 import { recordObservedNote } from '@/entities/profile';
 import { acquireMic, clearTake, micSettled, MicPermissionError, startTake, stopTake, type MicLease } from '@/features/pitch-detection';
 import { micActive, micGlowTier } from '@/shared/lib/micRmsBus';
@@ -19,6 +19,7 @@ import { audioContext, audioNow, createToneGroup, watchOutputRoute } from '@/sha
 import { createMelodyPlayer } from '../lib/melodyPlayer';
 import { createRunController, TRANSITION_MS, type RunStage } from './runController';
 import { useStaffStore } from './staffStore';
+import type { RunMode } from '../lib/runMode';
 import { t } from '@/shared/i18n';
 
 export interface StaffSessionControls {
@@ -68,7 +69,7 @@ export function useListenIntro(rate: number, enabled: boolean): boolean {
   );
 }
 
-export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = false }: { singAlongOnly?: boolean } = {}): StaffSessionControls {
+export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly, listenFirst }: RunMode): StaffSessionControls {
   const restartRef = useRef<() => void>(() => {});
   const skipListenRef = useRef<() => void>(() => {});
   const partialRef = useRef<() => PhraseSummary | null>(() => null);
@@ -113,8 +114,9 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
     //                   `gatesMicrophone` for what that costs on a speaker.
     //   solo          — schedules nothing, ever. The unaided pass has no
     //                   oscillator to leak from at all.
-    const demo = createMelodyPlayer(exercise.notes, () => controller.referenceFinished(), { rate, leadIn: LISTEN_LEAD_IN_SEC });
-    const accompaniment = createMelodyPlayer(exercise.notes, () => controller.accompanimentFinished(), {
+    // A long exercise's demo is only its first section (see `demoNotes`).
+    const demo = createMelodyPlayer(demoNotes(exercise), () => controller.referenceFinished(), { rate, leadIn: LISTEN_LEAD_IN_SEC });
+    const accompaniment = createMelodyPlayer(soundedNotes(exercise), () => controller.accompanimentFinished(), {
       rate,
       volume: 0.85,
       gatesMicrophone: false,
@@ -227,6 +229,7 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly = 
       onStageFailed: (err) => failStart(err),
       cueSolo,
       singAlongOnly,
+      listenFirst,
     });
 
     /** the run couldn't start or reach a stage: say why, never with a raw native message */

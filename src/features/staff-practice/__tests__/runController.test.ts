@@ -81,8 +81,8 @@ function makeStore() {
       state.playback = patch;
     },
     setPitch(patch) {
-      // as the real store: an update without a trail keeps the last one
-      state.pitch = patch.trail !== undefined ? patch : { ...patch, trail: state.pitch?.trail };
+      // an update carries only its new samples: keep the stage's whole trail here
+      state.pitch = { ...patch, trail: [...(state.pitch?.trail ?? []), ...patch.trail] };
     },
     addResult(result) {
       state.results.push(result);
@@ -105,12 +105,18 @@ function makeStore() {
  * (demonstration → sing-along → solo); `skipAccompanied` gives the shorter
  * run the app currently ships (demonstration → solo, see featureFlags).
  */
-function setup({ ex = exercise, skipAccompanied = false }: { ex?: Exercise; skipAccompanied?: boolean } = {}) {
+function setup({
+  ex = exercise,
+  skipAccompanied = false,
+  singAlongOnly = false,
+  listenFirst = false,
+}: { ex?: Exercise; skipAccompanied?: boolean; singAlongOnly?: boolean; listenFirst?: boolean } = {}) {
   const { state, store } = makeStore();
   const now = () => Date.now();
+  const cues: number[] = [];
   // the three players the hook builds, with the phrase clock driven by the same
   // mocked wall clock the test advances
-  const demo = createMelodyPlayer(ex.notes, () => controller.referenceFinished(), { now });
+  const demo = createMelodyPlayer(ex.notes.slice(0, ex.demoNoteCount), () => controller.referenceFinished(), { now });
   const accompaniment = createMelodyPlayer(ex.notes, () => controller.accompanimentFinished(), {
     now,
     gatesMicrophone: false,
@@ -120,8 +126,8 @@ function setup({ ex = exercise, skipAccompanied = false }: { ex?: Exercise; skip
     leadIn: 0,
     now,
   });
-  const controller = createRunController({ exercise: ex, demo, accompaniment, solo, store, now, skipAccompanied });
-  return { state, controller, demo, accompaniment, solo };
+  const controller = createRunController({ exercise: ex, demo, accompaniment, solo, store, now, skipAccompanied, singAlongOnly, listenFirst, cueSolo: () => void cues.push(now()) });
+  return { state, controller, demo, accompaniment, solo, cues };
 }
 
 /**
@@ -561,5 +567,55 @@ describe('a lip trill’s dropouts', () => {
 
   it('blank the live pitch at once on ordinary singing', async () => {
     assert.equal(await dropout(exercise, 8), null);
+  });
+});
+
+describe('a range run — its first key heard, then the sing-along', () => {
+  const run: Exercise = { ...exercise, id: 'test-run', demoNoteCount: 1 };
+  /** leadIn + the one demo note + tail */
+  const DEMO_MS = LEAD_IN_MS + 1000 + 300;
+
+  it('listens to the section, cues the first note, and is scored on the sing-along', async () => {
+    const { state, controller, cues } = setup({ ex: run, singAlongOnly: true, listenFirst: true });
+    controller.startRun();
+    await settle();
+    assert.equal(state.status, 'listen');
+
+    await silence(controller, DEMO_MS / FRAME_MS + 1);
+    assert.equal(controller.stage, 'transition');
+    assert.equal(cues.length, 1);
+
+    await silence(controller, TRANSITION_MS / FRAME_MS + 1);
+    assert.equal(controller.stage, 'accompanied');
+    assert.equal(state.results.length, 0, 'nothing from the listen step is graded');
+
+    await silence(controller, LEAD_IN_MS / FRAME_MS);
+    await sing(controller, 60, NOTE_FRAMES);
+    await sing(controller, 62, NOTE_FRAMES);
+    await sing(controller, 64, NOTE_FRAMES);
+    await tick(PLAYBACK_MS);
+    assert.equal(state.status, 'finished');
+    assert.equal(state.summary?.results.length, 3);
+    assert.ok(!state.statuses.includes('running'), 'no solo pass');
+  });
+
+  it('can skip the listen step', async () => {
+    const { controller } = setup({ ex: run, singAlongOnly: true, listenFirst: true });
+    controller.startRun();
+    await settle();
+    await silence(controller, 10);
+    controller.skipListen();
+    assert.equal(controller.stage, 'transition');
+    await silence(controller, TRANSITION_MS / FRAME_MS + 1);
+    assert.equal(controller.stage, 'accompanied');
+  });
+
+  it('a whole song still starts at the sing-along', async () => {
+    const { state, controller, cues } = setup({ singAlongOnly: true });
+    controller.startRun();
+    await settle();
+    assert.equal(controller.stage, 'accompanied');
+    assert.ok(!state.statuses.includes('listen'));
+    assert.equal(cues.length, 0);
   });
 });

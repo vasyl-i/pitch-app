@@ -167,7 +167,8 @@ custom `fontSize` was set without a matching `lineHeight`.
 
 - **`AppText`** — the only way text should render. Variants: `display`
   (72px), `title` (26px bold), `body` (16px regular, secondary color),
-  `label` (16px medium, primary color), `caption` (12px regular, faint).
+  `label` (16px medium, primary color), `caption` (12px regular, faint),
+  `tag` (8px, pill badges only).
   Pass `color` to override; pass `style.fontFamily` to override weight.
 - **`Screen`** — scaffold: background color, the default `AppBackground`
   glow (or a custom `backdrop` override, as Today uses), safe area, base

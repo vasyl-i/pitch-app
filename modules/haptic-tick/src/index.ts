@@ -4,7 +4,8 @@ interface HapticTickNative {
   isSupported(): boolean;
   prepare(): void;
   release(): void;
-  tick(): void;
+  startBeats(zeroAtMs: number, intervalMs: number): void;
+  stopBeats(): void;
 }
 
 /** absent on web and on a binary built before this module existed */
@@ -37,7 +38,15 @@ export function releaseHapticTick(): void {
   if (supportsHapticTick()) native!.release();
 }
 
-/** one metronome tap; returns immediately, played off the JS and main threads */
-export function hapticTick(): void {
-  if (supportsHapticTick()) native!.tick();
+/**
+ * Tap every `intervalMs` from now on, the beats lined up so that beat zero's
+ * tap is sent at `zeroAtMs` (epoch). Timed and played natively, off the JS and
+ * main threads, until `stopHapticBeats`; replaces any beats already running.
+ */
+export function startHapticBeats(zeroAtMs: number, intervalMs: number): void {
+  if (supportsHapticTick()) native!.startBeats(zeroAtMs, intervalMs);
+}
+
+export function stopHapticBeats(): void {
+  if (supportsHapticTick()) native!.stopBeats();
 }

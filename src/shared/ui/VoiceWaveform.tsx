@@ -6,14 +6,17 @@
  * When active, amplitude is driven by micRms; when idle, a gentle
  * breathing animation plays.
  *
- * Accepts an optional `accentColor` prop — thin sharp accent lines
- * adopt that color (e.g. green for on-pitch, orange for off-pitch).
- * Defaults to blue when no color is provided.
+ * Accepts an optional `accentColor` prop that every line adopts (e.g. green
+ * for on-pitch, orange for off-pitch). Defaults to blue when no color is
+ * provided.
+ *
+ * Memoised: the round around it re-renders several times a second while
+ * singing, and every render of a canvas restarts its animations.
  */
-import { useEffect, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { Canvas } from '@shopify/react-native-skia';
-import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
+import { useFrameCallback, useSharedValue, type FrameInfo } from 'react-native-reanimated';
 import { WAVE_LAYERS, WavePath } from './WavePath';
 import { micRms } from '@/shared/lib/micRmsBus';
 import { palette } from '@/shared/theme';
@@ -48,40 +51,44 @@ function colorWithOpacity(color: string, opacity: number): string {
 interface VoiceWaveformProps {
   active?: boolean;
   height?: number;
-  /** color for the sharp accent lines — defaults to blue */
+  /** color for the lines — defaults to blue */
   accentColor?: string;
   /** stop animating (no per-frame path rebuilds) while it isn't visible */
   paused?: boolean;
 }
 
-export function VoiceWaveform({ active = false, height = HEIGHT, accentColor, paused = false }: VoiceWaveformProps) {
+export const VoiceWaveform = memo(function VoiceWaveform({ active = false, height = HEIGHT, accentColor, paused = false }: VoiceWaveformProps) {
   const { width } = useWindowDimensions();
   const phase = useSharedValue(0);
   const smoothedRms = useSharedValue(0);
 
-  const frame = useFrameCallback((info) => {
-    'worklet';
-    // clamped: the first frame after a pause reports the whole gap
-    const dt = Math.min(info.timeSincePreviousFrame ?? 16, 50) / 1000;
+  const onFrame = useCallback(
+    (info: FrameInfo) => {
+      'worklet';
+      // clamped: the first frame after a pause reports the whole gap
+      const dt = Math.min(info.timeSincePreviousFrame ?? 16, 50) / 1000;
 
-    phase.value += dt * 5.0;
+      phase.value += dt * 5.0;
 
-    if (active) {
-      const rms = micRms.value;
-      const target = Math.min(rms * 35, 1);
-      smoothedRms.value += (target - smoothedRms.value) * SMOOTHING;
-    } else {
-      const idle = 0.08 + 0.04 * Math.sin(phase.value * 0.6);
-      smoothedRms.value += (idle - smoothedRms.value) * 0.06;
-    }
-  });
+      if (active) {
+        const rms = micRms.value;
+        const target = Math.min(rms * 35, 1);
+        smoothedRms.value += (target - smoothedRms.value) * SMOOTHING;
+      } else {
+        const idle = 0.08 + 0.04 * Math.sin(phase.value * 0.6);
+        smoothedRms.value += (idle - smoothedRms.value) * 0.06;
+      }
+    },
+    [active, phase, smoothedRms],
+  );
+  const frame = useFrameCallback(onFrame);
 
   useEffect(() => {
     frame.setActive(!paused);
   }, [frame, paused]);
 
   const resolvedAccent = accentColor ?? DEFAULT_ACCENT;
-  const layerColors = useMemo(() => WAVE_LAYERS.map((l) => colorWithOpacity(resolvedAccent, l.opacity)), [resolvedAccent]);
+  const layerColors = useMemo(() => WAVE_LAYERS.map((l) => l.strokes.map((s) => colorWithOpacity(resolvedAccent, s.opacity))), [resolvedAccent]);
   const canvasSize = useMemo(() => ({ width, height }), [width, height]);
 
   return (
@@ -94,9 +101,9 @@ export function VoiceWaveform({ active = false, height = HEIGHT, accentColor, pa
           smoothedRms={smoothedRms}
           width={width}
           height={height}
-          color={layerColors[i]}
+          colors={layerColors[i]}
         />
       ))}
     </Canvas>
   );
-}
+});

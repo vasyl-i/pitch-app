@@ -3,12 +3,12 @@
  *
  * Every new singer starts with the same short first day (`FIRST_DAY_EXERCISES`).
  * Someone who said they are not sure of their level gets it from how that day
- * went (`levelForScore`); everyone gets a weekly plan fitted to their level
- * once the day is done (see `planVariedWeek`'s `level`).
+ * went (`levelForScore`); the daily program, built for their level, starts
+ * the day after (see `lib/program`).
  *
  * Pure: no stores, no React (runs under plain `node --test`).
  */
-import type { DailyMinutes, ExperienceLevel, WeeklyExerciseEntry } from '../model/types';
+import type { ExperienceLevel, WeeklyExerciseEntry } from '../model/types';
 
 /** the three levels, easiest first */
 export type SingingLevel = 'newbie' | 'rising-star' | 'headliner';
@@ -58,16 +58,6 @@ export const LEVEL_EXPERIENCE: Record<SingingLevel, ExperienceLevel> = {
   newbie: 'complete-beginner',
   'rising-star': 'intermediate',
   headliner: 'advanced',
-};
-
-/**
- * How long a practice day is, by level: a few minutes for a newcomer, a
- * little longer as the exercises get harder. A first estimate, to be tuned.
- */
-export const LEVEL_DAILY_MINUTES: Record<SingingLevel, DailyMinutes> = {
-  newbie: 5,
-  'rising-star': 6,
-  headliner: 8,
 };
 
 /**

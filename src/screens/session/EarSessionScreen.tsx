@@ -6,6 +6,7 @@
  * The session engine still owns all behaviour; unmounting this screen
  * releases the mic and resets the store (the engine's own cleanup).
  */
+import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useEarTrainingStore } from '@/features/ear-training';
 import { useLessonSessionStore } from '@/features/learning';
@@ -19,8 +20,29 @@ import { ActiveRound } from './active-round/ActiveRound';
 import { SessionResults } from './results/SessionResults';
 import { activeStepLabel, advanceAfterStep } from './lessonFlow';
 import { useEarSessionRunner } from './useEarSessionRunner';
+import { DrillIntro } from './DrillIntro';
 
-export function EarSessionScreen({ navigation, route }: RootScreenProps<'EarSession'>) {
+/**
+ * The drill's info screen first when asked for (`intro`), then the session.
+ * The session mounts only on Start: mounting it starts the engine and the mic.
+ */
+export function EarSessionScreen(props: RootScreenProps<'EarSession'>) {
+  const { navigation, route } = props;
+  const [started, setStarted] = useState(route.params.intro !== true);
+  if (!started) {
+    return (
+      <DrillIntro
+        exerciseId={route.params.exerciseId}
+        difficultyId={route.params.difficultyId}
+        onBack={navigation.goBack}
+        onStart={() => setStarted(true)}
+      />
+    );
+  }
+  return <EarSession {...props} />;
+}
+
+function EarSession({ navigation, route }: RootScreenProps<'EarSession'>) {
   const { t } = useTranslation();
   const { exerciseId, difficultyId, guided } = route.params;
   const { session, exit, restart } = useEarSessionRunner(exerciseId, difficultyId, guided, navigation.goBack);
@@ -67,13 +89,11 @@ export function EarSessionScreen({ navigation, route }: RootScreenProps<'EarSess
 
   return (
     <Screen noHorizontalPadding={completed} noBottomPadding={completed} overlay={phase === 'listening' ? <MicGlow /> : undefined}>
-      <View style={!completed && styles.stepLabelSpace}>
-        {stepLabel && (
-          <AppText variant="caption" color={palette.white} center style={styles.stepLabel}>
-            {stepLabel}
-          </AppText>
-        )}
-      </View>
+      {!completed && stepLabel && (
+        <AppText variant="caption" color={palette.white} center style={styles.stepLabel}>
+          {stepLabel}
+        </AppText>
+      )}
       {completed ? (
         <SessionResults session={session} actions={actions} />
       ) : phase === 'idle' ? (
@@ -87,7 +107,6 @@ export function EarSessionScreen({ navigation, route }: RootScreenProps<'EarSess
 
 const styles = StyleSheet.create({
   recovery: { flex: 1, justifyContent: 'center', gap: spacing.md },
-  stepLabelSpace: { marginTop: 80 },
   stepLabel: { marginBottom: spacing.sm },
   fill: { flex: 1 },
 });

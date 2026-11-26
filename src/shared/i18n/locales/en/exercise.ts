@@ -11,6 +11,10 @@ export const exercise = {
     wrong: 'Wrong note',
     missed: 'Missed',
   },
+  rangeRun: {
+    title: '{{title}}: up and back',
+    source: 'Through your range and back down',
+  },
   comparison: {
     improved: 'Excellent! You sang even better without the guide.',
     held: 'Great job! You’re almost ready to sing it independently.',

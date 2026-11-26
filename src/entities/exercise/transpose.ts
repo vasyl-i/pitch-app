@@ -159,6 +159,7 @@ export function transposeExercise(exercise: Exercise, shift: number): Exercise {
     ...exercise,
     key: transposeKeyLabel(exercise.key, shift),
     notes: exercise.notes.map((n) => ({ ...n, midi: n.midi + shift })),
+    ...(exercise.previewNotes && { previewNotes: exercise.previewNotes.map((n) => ({ ...n, midi: n.midi + shift })) }),
   };
 }
 

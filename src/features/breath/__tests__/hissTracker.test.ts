@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hissFeatures } from '@/features/pitch-detection/lib/hiss';
-import { CALIBRATION_MS, MAX_ATTEMPT_MS, createHissTracker, type HissState } from '../lib/hissTracker';
+import { CALIBRATION_MAX_MS, MAX_ATTEMPT_MS, createHissTracker, type HissState } from '../lib/hissTracker';
 import {
   concat,
   fan,
@@ -105,7 +105,7 @@ test('a hiss over a running fan is still timed', () => {
 });
 
 test('a room already full of hiss is reported as too noisy', () => {
-  const { last } = run(concat(sss(CALIBRATION_MS / 1000 + 0.5, 0.05)));
+  const { last } = run(concat(sss(CALIBRATION_MAX_MS / 1000 + 0.5, 0.05)));
   assert.equal(last.phase, 'tooNoisy');
 });
 
@@ -119,4 +119,27 @@ test('waiting time is reported for a "can\'t hear you" hint', () => {
   const { last } = run(room(6));
   assert.equal(last.phase, 'waiting');
   assert.ok(last.waitingMs > 4500, `${last.waitingMs}ms`);
+});
+
+test('a hiss started while the room is still being measured is timed from its start', () => {
+  // the singer starts 0.4s in, before calibration's second is up
+  const take = mix(concat(quiet(0.4), sss(6), quiet(1.5)), room(7.9));
+  const { last } = run(take);
+  assert.equal(last.phase, 'done');
+  assert.ok(Math.abs(last.elapsedMs - 6_000) < 100, `${last.elapsedMs}ms`);
+});
+
+test('a hiss started at once, with hardly any quiet first, is still timed', () => {
+  const take = mix(concat(quiet(0.3), sss(6), quiet(1.5)), room(7.8));
+  const { last } = run(take);
+  assert.equal(last.phase, 'done');
+  assert.ok(Math.abs(last.elapsedMs - 6_000) < 100, `${last.elapsedMs}ms`);
+});
+
+test('a hiss that fades as the breath runs out keeps going through its soft tail', () => {
+  // a normal hiss, then the last two seconds at a quarter of the level
+  const take = mix(concat(quiet(1.5), sss(4, 0.02), sss(2, 0.005, 9), quiet(1.5)), room(9));
+  const { last } = run(take);
+  assert.equal(last.phase, 'done');
+  assert.ok(Math.abs(last.elapsedMs - 6_000) < 100, `${last.elapsedMs}ms`);
 });

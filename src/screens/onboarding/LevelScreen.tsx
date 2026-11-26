@@ -11,7 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp } from '@react-navigation/native';
 import type { SvgProps } from 'react-native-svg';
-import { LEVEL_DAILY_MINUTES, LEVEL_EXPERIENCE, useLevelStore, usePreferencesStore, type LevelChoice } from '@/features/learning';
+import { useLevelStore, type LevelChoice } from '@/features/learning';
 import { useProfileStore } from '@/entities/profile';
 import { AppText, Button, FlowHeading, FlowScreen } from '@/shared/ui';
 import { palette, radii, spacing } from '@/shared/theme';
@@ -22,7 +22,7 @@ import MicGradient from '../../../assets/svg/expreience-icons/MicGradient';
 import StarGradient from '../../../assets/svg/expreience-icons/StarGradient';
 import RockGradient from '../../../assets/svg/expreience-icons/RockGradient';
 import NotesGradient from '../../../assets/svg/expreience-icons/NotesGradient';
-import { openFirstDay, rebuildPlanForLevel } from '../session/firstDay';
+import { applyLevel, openFirstDay } from '../session/firstDay';
 import { OptionRow } from './ui/OptionRow';
 import { onboardingProgress } from './steps';
 import { AttentionIcon } from '../../../assets/svg';
@@ -51,9 +51,7 @@ const DETAILS = translatedRecord<LevelChoice>({
 /** remember the answer; a known level also sets the `experience` preference and the day's length */
 function saveChoice(choice: LevelChoice, onboarding: boolean) {
   useLevelStore.getState().choose(choice);
-  if (choice !== 'unsure') {
-    usePreferencesStore.getState().setPreferences({ experience: LEVEL_EXPERIENCE[choice], dailyMinutes: LEVEL_DAILY_MINUTES[choice] });
-  }
+  if (choice !== 'unsure') applyLevel(choice);
   track('level_chosen', { level: choice, onboarding });
 }
 
@@ -127,7 +125,6 @@ export function LevelCheckScreen({ navigation }: RootScreenProps<'LevelCheck'>) 
       onSubmit={(choice) => {
         saveChoice(choice, false);
         if (choice === 'unsure') return openFirstDay(navigation as unknown as NavigationProp<RootStackParamList>);
-        rebuildPlanForLevel(choice);
         navigation.replace('Main', { screen: 'HomeTab', params: { screen: 'Today' } });
       }}
     />

@@ -108,8 +108,8 @@ export type ExperienceLevel = 'complete-beginner' | 'beginner' | 'intermediate' 
 export type MusicReading = 'none' | 'basic' | 'comfortable' | 'advanced';
 export type PreferredDifficulty = 'adaptive' | 'easy' | 'normal' | 'challenge';
 export type CoachStyle = 'encouraging' | 'direct' | 'technical';
-/** 5–8 are set from the singer's level (see `LEVEL_DAILY_MINUTES`); 10–30 were picked by hand before */
-export type DailyMinutes = 5 | 6 | 8 | 10 | 15 | 20 | 30;
+/** set from the singer's level and tier (see `LEVEL_SESSION_MINUTES`); 20–30 were picked by hand before */
+export type DailyMinutes = 5 | 6 | 8 | 10 | 12 | 15 | 20 | 30;
 
 /** Goals selected during the simplified onboarding flow. */
 export type ImprovementGoal = 'sing-in-tune' | 'hit-notes' | 'feel-confident';
@@ -224,6 +224,8 @@ export interface Activity {
   rounds: number;
   /** hard ceiling on rounds even when a day's plan stretches the session */
   maxRounds?: number;
+  /** an ear drill answered by choice, not by singing: a rest for the voice */
+  listeningOnly?: true;
   /** the UI languages it is offered in; absent means every language (see `offeredIn`) */
   languages?: readonly string[];
   /**
@@ -254,6 +256,16 @@ export const SLOT_LABELS: Partial<Record<string, string>> = translatedRecord({
   review: 'learning.slots.review',
   challenge: 'learning.slots.challenge',
   cooldown: 'learning.slots.cooldown',
+  // the daily program's places (see `PROGRAM_TEMPLATE`)
+  'warmUp-1': 'learning.slots.warmup',
+  'warmUp-2': 'learning.slots.warmup',
+  breath: 'learning.slots.breath',
+  technique: 'learning.slots.technique',
+  'technique-1': 'learning.slots.technique',
+  'technique-2': 'learning.slots.technique',
+  'ear-1': 'learning.slots.ear',
+  'ear-2': 'learning.slots.ear',
+  finale: 'learning.slots.finale',
 });
 
 export interface LessonStep {
@@ -268,6 +280,21 @@ export interface LessonStep {
   estSeconds?: number;
   /** repetitions fitted to the day's time budget; defaults to `activity.rounds` */
   rounds?: number;
+  /** set on the daily program's last step: how the finale is sung */
+  finale?: LessonFinale;
+}
+
+/**
+ * How the day's finale is sung: a short song in the usual listen / along /
+ * alone run, a whole song as one sing-along, or a range run (a scale or
+ * arpeggio up through the singer's keys and back down, as one sing-along).
+ */
+export type FinaleMode = 'song' | 'whole-song' | 'range-run';
+
+export interface LessonFinale {
+  mode: FinaleMode;
+  /** a range run's keys (see `RangeRunShape` in the exercise entity) */
+  shape?: { startShift: number; keys: number };
 }
 
 export interface DailyLesson {

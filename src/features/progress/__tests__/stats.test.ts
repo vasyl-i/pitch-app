@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { LISTENING_ONLY_EXERCISE_IDS, singingAccuracy } from '../lib/stats';
+import { LISTENING_ONLY_EXERCISE_IDS, perfectNoteCount, singingAccuracy, singingRhythm } from '../lib/stats';
 import type { SessionRecord } from '../model/progressStore';
 
 const NOW = Date.UTC(2026, 9, 24, 12);
@@ -24,4 +24,16 @@ test('listening drills stay out of singing accuracy', () => {
   const sessions = [session('ear:major-minor', 100, 0), session('ear:note-echo', 60, 20), session('c-major-scale', 80, 10)];
   assert.equal(singingAccuracy(sessions), 70);
   assert.equal(singingAccuracy([session('ear:odd-one-out', 100, 0)]), null);
+});
+
+test('rhythm comes from the piano-roll exercises, never from ear drills', () => {
+  assert.equal(singingRhythm([session('ear:note-echo', 100, 0), session('c-major-scale', 80, 10), session('twinkle', 70, 10)]), 75);
+  assert.equal(singingRhythm([session('ear:note-echo', 100, 0)]), null);
+});
+
+test('perfect notes add up across attempts and pitch classes', () => {
+  const tally = (perfect: number) => ({ centsSum: 0, count: 10, perfect });
+  const sung = { ...session('twinkle', 70, 10), notes: { 0: tally(3), 7: tally(2) } };
+  assert.equal(perfectNoteCount([sung, { ...sung, notes: { 4: tally(4) } }]), 9);
+  assert.equal(perfectNoteCount([]), 0);
 });

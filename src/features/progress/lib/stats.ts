@@ -28,6 +28,21 @@ export function singingAccuracy(sessions: SessionRecord[]): number | null {
   return sung.length ? Math.round(sung.reduce((sum, s) => sum + s.score, 0) / sung.length) : null;
 }
 
+/**
+ * Average rhythm (0–100) over the piano-roll exercises, null when there were
+ * none. Ear drills are left out: they time nothing, and their record only
+ * repeats the drill's score there.
+ */
+export function singingRhythm(sessions: SessionRecord[]): number | null {
+  const timed = sessions.filter((s) => !s.exerciseId.startsWith('ear:'));
+  return timed.length ? Math.round(timed.reduce((sum, s) => sum + s.rhythm, 0) / timed.length) : null;
+}
+
+/** notes sung within the perfect tolerance, over these attempts */
+export function perfectNoteCount(sessions: SessionRecord[]): number {
+  return sessions.reduce((sum, s) => sum + Object.values(s.notes).reduce((n, tally) => n + tally.perfect, 0), 0);
+}
+
 function dayIndex(ms: number): number {
   return Math.floor(ms / DAY_MS);
 }

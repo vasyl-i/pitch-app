@@ -5,13 +5,13 @@ import { whiteAlpha } from '@/shared/theme';
 import { midiToName } from '@/shared/lib/music';
 import { currentLanguage, formatLyric } from '@/shared/i18n';
 import { useCanvasFont } from '@/shared/ui';
-import { useLinearTransform, usePhraseClock, useScrollTransform } from '../../lib/usePhraseClock';
+import { useLinearTransform, useScrollTransform } from '../../lib/usePhraseClock';
+import { usePlayheadClock, usePlayheadValue, type Playhead } from '../../lib/usePlayhead';
 import { LABEL_MARGIN, usePianoRollLayout } from './usePianoRollLayout';
-import { useTargetRects } from './useTargetRects';
 import type { SharedValue } from 'react-native-reanimated';
 import { useLiveTrailPaths, type LiveTrailFeed } from './useTrailPaths';
-import { BeatLines, GuideTrailPaths, labelledPillWidth, PianoRollGrid, TargetBlocks } from './PianoRollLayers';
-import { NOTE_GAP } from './useTargetRects';
+import { BeatLines, GuideTrailPaths, labelledPillWidth, NoteTag, PianoRollGrid, PreviewBlocks, previewPillWidth, TargetBlocks } from './PianoRollLayers';
+import { activeNoteIndex, NOTE_GAP, PILL_HEIGHT, useTargetRects } from './useTargetRects';
 import { LiveDot, type LivePitchValues } from './LiveDot';
 
 export type { LivePitchValues };
@@ -25,15 +25,28 @@ export type { LivePitchValues };
  * One longer than `windowSec` (a whole song), or too dense for every pill to
  * hold its note name and sound, shows only part of itself and scrolls, on the UI thread too, keeping the playhead a little way in; the
  * pitch labels down the left stay put.
+ *
+ * It renders only when something it draws changes (the note under the
+ * playhead, a note sung, a page turned), never with the playhead itself:
+ * every render re-records the whole canvas and restarts its animations.
  */
-export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate = 1, bpm = 100, running = true, showNoteLabels = true, fitMidi, windowSec }: {
+export function StaticPitchCanvas({ live, playhead, targets, previewNotes = NO_PREVIEWS, previewLabel = '', listen, sungNotes, rate = 1, bpm = 100, running = true, showNoteLabels = true, fitMidi, windowSec }: {
   /** the live pitch and the sung trail, as shared values: neither re-renders the canvas */
   live: LivePitchValues & {
     /** the newest sung samples, drawn as the trail on the UI thread (see useLiveTrailPaths) */
     trail: SharedValue<LiveTrailFeed>;
   };
-  currentTime: number;
+  /** where the run is; stable across renders */
+  playhead: Playhead;
   targets: { start: number; duration: number; midi: number; lyric?: string }[];
+  /** notes only to listen to, drawn greyed out under `previewLabel`: never sung, never filled */
+  previewNotes?: { start: number; duration: number; midi: number }[];
+  previewLabel?: string;
+  /**
+   * Set while the melody is only being listened to: every note is greyed out,
+   * and `label` sits over the one sounding (or about to), of the first `count`.
+   */
+  listen?: { label: string; count: number };
   /** indices of the targets sung well so far, drawn filled */
   sungNotes?: ReadonlySet<number>;
   rate?: number;
@@ -56,6 +69,7 @@ export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate 
   }, []);
 
   const { font: targetFont, fontFor: targetFontFor } = useCanvasFont(require('../../../../../assets/fonts/Satoshi-Medium.ttf'), 14, '500');
+  const { font: tagFont, fontFor: tagFontFor } = useCanvasFont(require('../../../../../assets/fonts/Satoshi-Medium.ttf'), 12, '500');
   const noteFont = useFont(require('../../../../../assets/fonts/Satoshi-Bold.ttf'), 11);
   const labelFont = useFont(require('../../../../../assets/fonts/Satoshi-Regular.ttf'), 9);
 
@@ -70,19 +84,33 @@ export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate 
       const sylFont = syllable ? (targetFontFor(syllable) ?? targetFont) : null;
       widest = Math.max(widest, labelledPillWidth(midiToName(n.midi, 'ascii'), syllable, noteFont, sylFont));
     }
-    return widest + NOTE_GAP;
-  }, [targets, showNoteLabels, noteFont, targetFont, targetFontFor, language]); // eslint-disable-line react-hooks/exhaustive-deps
+    const px = widest + NOTE_GAP;
+    if (!previewLabel || !previewNotes.length || !targets.length) return px;
+    // a preview pill holds its label too: the width it asks for, as the px
+    // the shortest target spans at that zoom
+    const previewPx = previewPillWidth(previewLabel, targetFontFor(previewLabel) ?? targetFont) + NOTE_GAP;
+    const shortest = Math.min(...targets.map((n) => n.duration));
+    const shortestPreview = Math.min(...previewNotes.map((n) => n.duration));
+    return Math.max(px, (previewPx * shortest) / shortestPreview);
+  }, [targets, previewNotes, previewLabel, showNoteLabels, noteFont, targetFont, targetFontFor, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const layout = usePianoRollLayout({ targets, fitMidi, width: size.width, height: size.height, bpm, windowSec, minNotePx });
   // a scrolling roll builds only what is near the playhead, in steps of half
   // a window so the set changes a few times a window, not every frame
-  const page = layout.scrolls ? Math.floor(Math.max(currentTime, 0) / (layout.shownDuration / 2)) : 0;
+  const page = usePlayheadValue(playhead, (t) => (layout.scrolls ? Math.floor(Math.max(t, 0) / (layout.shownDuration / 2)) : 0));
   const visible = useMemo(() => {
     if (!layout.scrolls) return undefined;
     const half = layout.shownDuration / 2;
     return { from: (page - 2) * half, to: (page + 3) * half };
   }, [layout.scrolls, layout.shownDuration, page]);
-  const rects = useTargetRects(targets, layout, currentTime, visible, sungNotes);
+  const activeIdx = usePlayheadValue(playhead, (t) => activeNoteIndex(targets, t));
+  const activePreviewIdx = usePlayheadValue(playhead, (t) => activeNoteIndex(previewNotes, t));
+  const rects = useTargetRects(targets, layout, activeIdx, visible, sungNotes);
+  const previewRects = useTargetRects(previewNotes, layout, activePreviewIdx, visible);
+  // the note the listen tag sits over: the one sounding, else the next to sound
+  const listenIdx = usePlayheadValue(playhead, (t) => (listen ? targets.findIndex((n, i) => i < listen.count && t < n.start + n.duration) : -1));
+  const listenNote = targets[listenIdx];
+  const listenFont = listen ? (tagFontFor(listen.label) ?? tagFont) : null;
   const openRects = useMemo(() => rects.filter((r) => !r.sung), [rects]);
   const sungRects = useMemo(() => rects.filter((r) => r.sung), [rects]);
   const beatLines = useMemo(
@@ -91,8 +119,8 @@ export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate 
   );
   const paths = useLiveTrailPaths(live.trail, layout);
   // the playhead advances `rate` phrase-seconds per second: x = left margin + t · pxPerSec
-  const time = usePhraseClock({ currentTime, rate, running, ready: layout.W > 0 });
-  const playhead = useLinearTransform(time, layout.xOfTime(0), layout.pxPerSec);
+  const time = usePlayheadClock(playhead, { rate, running, ready: layout.W > 0 });
+  const playheadX = useLinearTransform(time, layout.xOfTime(0), layout.pxPerSec);
   const scroll = useScrollTransform(time, {
     scrolls: layout.scrolls,
     totalSec: layout.totalDuration,
@@ -110,17 +138,27 @@ export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate 
           <Group clip={layout.scrolls ? rect(LABEL_MARGIN, 0, layout.W - LABEL_MARGIN, layout.H) : undefined}>
             <Group transform={scroll}>
               <BeatLines beatLines={beatLines} H={layout.H} />
+              <PreviewBlocks rects={previewRects} label={previewLabel} font={targetFont} fontFor={targetFontFor} />
               {/* notes still to sing sit under the sung line, so it shows over them;
                   notes sung well sit on top of it, so the reward isn't scribbled over */}
-              <TargetBlocks rects={openRects} font={targetFont} fontFor={targetFontFor} noteFont={noteFont} showLabels={showNoteLabels} />
+              <TargetBlocks rects={openRects} font={targetFont} fontFor={targetFontFor} noteFont={noteFont} showLabels={showNoteLabels} muted={!!listen} />
               <GuideTrailPaths paths={paths} />
               <TargetBlocks rects={sungRects} font={targetFont} fontFor={targetFontFor} noteFont={noteFont} showLabels={showNoteLabels} />
+              {listen && listenNote && listenFont && (
+                <NoteTag
+                  x={layout.xOfTime(listenNote.start)}
+                  width={listenNote.duration * layout.pxPerSec - NOTE_GAP}
+                  top={layout.yOfMidi(listenNote.midi) - (layout.semiH * PILL_HEIGHT) / 2}
+                  text={listen.label}
+                  font={listenFont}
+                />
+              )}
               {running && (
-                <Group transform={playhead}>
+                <Group transform={playheadX}>
                   <Line p1={vec(0, 0)} p2={vec(0, layout.H)} color={PLAYHEAD} strokeWidth={1.5} />
                 </Group>
               )}
-              <LiveDot live={live} transform={playhead} H={layout.H} midCenter={layout.midCenter} semiH={layout.semiH} />
+              <LiveDot live={live} transform={playheadX} H={layout.H} midCenter={layout.midCenter} semiH={layout.semiH} />
             </Group>
           </Group>
         </Canvas>
@@ -131,6 +169,7 @@ export function StaticPitchCanvas({ live, currentTime, targets, sungNotes, rate 
 
 const PLAYHEAD = whiteAlpha(0.3);
 const NO_BEATS: never[] = [];
+const NO_PREVIEWS: never[] = [];
 
 const styles = StyleSheet.create({
   container: { flex: 1, minHeight: 200 },

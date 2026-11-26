@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, Fill, Group, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useTheme } from '@/shared/theme';
@@ -11,8 +12,11 @@ import { useTheme } from '@/shared/theme';
  * The elliptical shape is achieved by scaling the y-axis about the gradient
  * center before drawing the (circular) RadialGradient, then letting Skia
  * stretch it back to screen coordinates.
+ *
+ * Memoised: a Skia canvas redraws whenever it re-renders, and this one fills
+ * the screen behind content that re-renders often.
  */
-export function AppBackground() {
+export const AppBackground = memo(function AppBackground() {
   const { gradient } = useTheme();
   const { width, height } = useWindowDimensions();
 
@@ -47,4 +51,4 @@ export function AppBackground() {
       </Canvas>
     </View>
   );
-}
+});

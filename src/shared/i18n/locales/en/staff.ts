@@ -31,6 +31,12 @@ export const staff = {
     listen: 'Listen to the example',
     stopListening: 'Stop',
   },
+  /** before singing along, when no headphones are connected */
+  headphones: {
+    title: 'Put on your headphones',
+    body: 'Without headphones, your microphone might pick up the music instead of your voice. Let’s make sure we hear you!',
+    go: 'Let’s go',
+  },
   /** the result as an Instagram-story image */
   share: {
     title: 'Share your result',
@@ -47,6 +53,10 @@ export const staff = {
   settings: 'Settings',
   restart: 'Restart',
   skipPreview: 'Skip',
+  /** on the piano roll: a greyed-out note only to listen to, before the next key */
+  previewNote: 'Preview',
+  /** on the piano roll, over the note sounding in the listen step */
+  listenNote: 'Listen',
   howTo: {
     sovt: 'Keep the sound small and easy. This is a warm-up, not a performance.',
     warmup: 'Sing each note on the sound shown on it, at a comfortable volume. Move smoothly from note to note.',
@@ -65,7 +75,7 @@ export const staff = {
   /** header toggle: a light haptic tap on every beat */
   metronome: 'Metronome',
   noInputTitle: "We didn't hear any singing.",
-  noInputBody: "Check your mic, then give it a try — you'll hear the melody first, then sing it on your own.",
+  noInputBody: "Check your mic, then give it a try — you'll hear the melody first, then sing it.",
   singAgain: 'Sing again',
   singItAgain: 'Sing it again',
   /** results card between rounds of a scale or arpeggio: on to the next key */
@@ -75,6 +85,7 @@ export const staff = {
     title: 'Now it’s your turn!',
     firstNote: 'Here’s your first note — start from it.',
     onYourOwn: 'Sing the melody on your own.',
+    singAlong: 'Sing along with the melody.',
   },
   summary: {
     listen: 'Listen to my take',

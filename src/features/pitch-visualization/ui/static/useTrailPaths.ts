@@ -30,23 +30,35 @@ export function bandOf(paths: BandPaths, cents: number | null): SkPath {
   return a <= PERFECT_CENTS ? paths.lime : a <= SLIGHT_CENTS ? paths.yellow : a <= NOTICEABLE_CENTS ? paths.orange : paths.red;
 }
 
-/** a live trail as `publishTrail` writes it: the newest samples, `epoch` moving on a clear */
+/** a live trail: every sample of the phrase so far, only ever appended to; `epoch` moves on a clear */
 export interface LiveTrailFeed {
   epoch: number;
-  samples: readonly PitchSample[];
+  samples: PitchSample[];
 }
 
 /** a point closer than this to the last one drawn adds nothing visible, only stroking work */
 const MIN_STEP_PX = 1.5;
 
+/**
+ * The trail is drawn in chunks of this much phrase time. Only the open chunk
+ * (the newest) grows and is copied on each update; a closed chunk is never
+ * touched again, and one that has scrolled out of view is dropped from what
+ * is drawn. So a long phrase (a 90 s range run) costs about what a short one
+ * does: the per-update copy stays a few seconds of line, not the whole run.
+ */
+const CHUNK_SEC = 4;
+
 interface TrailBuild {
   epoch: number;
   key: string;
-  /** every sample of the phrase, kept for a rebuild on a new layout */
-  all: PitchSample[];
-  lastT: number;
+  /** how many of the feed's samples are drawn */
+  drawn: number;
+  /** the open chunk's index (floor(t / CHUNK_SEC)) and its paths */
+  chunk: number;
   close: SkPath;
   far: SkPath;
+  /** closed chunks still in view, oldest first */
+  settled: { chunk: number; close: SkPath; far: SkPath }[];
   /** the previous sample's time: a gap after it breaks the line */
   prevT: number;
   /** the last point drawn and its colour, where the next segment starts */
@@ -58,21 +70,34 @@ interface TrailBuild {
 const EMPTY_PATH = Skia.Path.Make();
 
 /**
- * The sung trail as two paths, near the note and not (see guideColorForCents),
+ * The sung trail as two colours, near the note and not (see guideColorForCents),
  * built on the UI thread from `feed`: each new sample extends the line the
  * frame it arrives, with no React render. A run of samples in one colour is
  * one contour (one stroke with joins, not a capped segment per sample), and
- * points under MIN_STEP_PX apart are skipped. Every sample is kept here for
- * the whole phrase, so a new layout redraws it all; a new `epoch` (a new
+ * points under MIN_STEP_PX apart are skipped. The feed keeps every sample of
+ * the phrase, so a new layout redraws it all; a new `epoch` (a new
  * stage) starts it over.
+ *
+ * Returned as the open chunk (`close`, `far`: updated with every sample) and
+ * the closed chunks still on screen (`settledClose`, `settledFar`: updated
+ * only when a chunk closes) — see CHUNK_SEC.
  */
 export function useLiveTrailPaths(feed: SharedValue<LiveTrailFeed>, layout: PianoRollLayout) {
-  const geo = useSharedValue({ key: layout.key, H: layout.H, midCenter: layout.midCenter, semiH: layout.semiH, pxPerSec: layout.pxPerSec });
-  if (geo.value.key !== layout.key) {
-    geo.value = { key: layout.key, H: layout.H, midCenter: layout.midCenter, semiH: layout.semiH, pxPerSec: layout.pxPerSec };
-  }
+  const geometry = () => ({
+    key: layout.key,
+    H: layout.H,
+    midCenter: layout.midCenter,
+    semiH: layout.semiH,
+    pxPerSec: layout.pxPerSec,
+    // phrase seconds on screen at once: older chunks can't be seen
+    shownSec: layout.shownDuration,
+  });
+  const geo = useSharedValue(geometry());
+  if (geo.value.key !== layout.key || geo.value.shownSec !== layout.shownDuration) geo.value = geometry();
   const close = useSharedValue<SkPath>(EMPTY_PATH);
   const far = useSharedValue<SkPath>(EMPTY_PATH);
+  const settledClose = useSharedValue<SkPath>(EMPTY_PATH);
+  const settledFar = useSharedValue<SkPath>(EMPTY_PATH);
   const build = useSharedValue<TrailBuild | null>(null);
 
   useAnimatedReaction(
@@ -83,22 +108,44 @@ export function useLiveTrailPaths(feed: SharedValue<LiveTrailFeed>, layout: Pian
       const fresh = !b || b.epoch !== f.epoch;
       // a new stage starts empty; a new layout redraws every sample kept
       let from = 0;
+      let settledChanged = false;
       if (!b || fresh || b.key !== g.key) {
-        const keep = b && !fresh ? b : null;
-        b = { epoch: f.epoch, key: g.key, all: keep ? keep.all : [], lastT: keep ? keep.lastT : -Infinity, close: Skia.Path.Make(), far: Skia.Path.Make(), prevT: -Infinity, tip: null, ends: { close: null, far: null } };
+        b = {
+          epoch: f.epoch,
+          key: g.key,
+          drawn: 0,
+          chunk: -1,
+          close: Skia.Path.Make(),
+          far: Skia.Path.Make(),
+          settled: [],
+          prevT: -Infinity,
+          tip: null,
+          ends: { close: null, far: null },
+        };
         build.value = b;
+        settledChanged = true;
       } else {
-        from = b.all.length;
+        from = b.drawn;
       }
-      for (const s of f.samples) {
-        if (s.t > b.lastT) {
-          b.all.push({ t: s.t, midi: s.midi, cents: s.cents });
-          b.lastT = s.t;
+      const all = f.samples;
+      if (!settledChanged && all.length === from) return;
+      b.drawn = all.length;
+      for (let i = from; i < all.length; i++) {
+        const s = all[i];
+        const chunk = Math.floor(s.t / CHUNK_SEC);
+        if (chunk !== b.chunk) {
+          // close the open chunk (if it drew anything) and open a new one;
+          // the line carries on from the tip, as a new contour
+          if (b.chunk >= 0 && (!b.close.isEmpty() || !b.far.isEmpty())) b.settled.push({ chunk: b.chunk, close: b.close, far: b.far });
+          b.chunk = chunk;
+          b.close = Skia.Path.Make();
+          b.far = Skia.Path.Make();
+          b.ends = { close: null, far: null };
+          // keep what can still be on screen: a window back from the newest sample, plus a chunk of slack
+          const oldest = Math.floor((s.t - g.shownSec) / CHUNK_SEC) - 1;
+          while (b.settled.length > 0 && b.settled[0].chunk < oldest) b.settled.shift();
+          settledChanged = true;
         }
-      }
-      if (from > 0 && b.all.length === from) return;
-      for (let i = from; i < b.all.length; i++) {
-        const s = b.all[i];
         // y as in usePianoRollLayout's yOfMidi, x as its xOfTime
         const x = LABEL_MARGIN + s.t * g.pxPerSec;
         const y = g.H / 2 - (s.midi - g.midCenter) * g.semiH;
@@ -120,10 +167,21 @@ export function useLiveTrailPaths(feed: SharedValue<LiveTrailFeed>, layout: Pian
         b.ends[band] = { x, y };
         b.tip = { x, y, close: isClose };
       }
-      // a new object, so the canvas sees the change; the copy is cheap next to stroking
+      if (settledChanged) {
+        // rare (once per chunk): join the closed chunks in view into one path per colour
+        const sc = Skia.Path.Make();
+        const sf = Skia.Path.Make();
+        for (const c of b.settled) {
+          sc.addPath(c.close);
+          sf.addPath(c.far);
+        }
+        settledClose.value = sc;
+        settledFar.value = sf;
+      }
+      // a new object, so the canvas sees the change; only the open chunk is copied
       close.value = b.close.copy();
       far.value = b.far.copy();
     },
   );
-  return { close, far };
+  return { close, far, settledClose, settledFar };
 }

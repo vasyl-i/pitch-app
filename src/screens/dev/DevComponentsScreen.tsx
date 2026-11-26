@@ -13,7 +13,6 @@ import type { SingingLevel } from '@/features/learning';
 import { LevelResultCard } from '@/screens/staff-practice/LevelResultCard';
 import { PracticeSettingsSheet } from '@/screens/staff-practice/session/PracticeSettingsSheet';
 import { FirstDayBanner } from '@/screens/home/ui/FirstDayBanner';
-import { ShareCardModal } from '@/screens/session/complete/ShareCardModal';
 
 const log = (what: string) => () => console.log(`[dev preview] ${what}`);
 
@@ -46,27 +45,11 @@ const PREVIEWS: Preview[] = [
     render: () => <FirstDayBanner />,
   },
   {
-    name: 'Share card',
-    variants: ['1-day streak', '12-day streak'],
-    render: (v) => <ShareCardPreview streak={v.startsWith('1-') ? 1 : 12} />,
-  },
-  {
     name: 'Practice settings',
     variants: ['free', 'premium', 'free + direction', 'premium + direction'],
     render: (v) => <SettingsPreview premium={v.startsWith('premium')} withDirection={v.endsWith('direction')} />,
   },
 ];
-
-/** a modal is opened by a button, so closing it doesn't leave the preview blank */
-function ShareCardPreview({ streak }: { streak: number }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <>
-      <Button title="Open share card" onPress={() => setOpen(true)} />
-      <ShareCardModal visible={open} onClose={() => setOpen(false)} streak={streak} time="12 min" exerciseCount={4} />
-    </>
-  );
-}
 
 function SettingsPreview({ premium, withDirection }: { premium: boolean; withDirection: boolean }) {
   const [open, setOpen] = useState(true);

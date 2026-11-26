@@ -4,6 +4,7 @@ import {
   cuesStartingNote,
   MicGlow,
   PracticeCanvas,
+  runMode,
   speedLevelsFor,
   useHapticMetronome,
   useListenIntro,
@@ -22,7 +23,6 @@ import { useRunActions } from './useRunActions';
 import { useRunContext } from './useRunContext';
 import type { StaffSessionProps } from './types';
 import { SessionHeader } from './SessionHeader';
-import { useRunProgress } from './useRunProgress';
 import { PracticeSettingsSheet } from './PracticeSettingsSheet';
 import { estimateMinutes, useExerciseMeta } from '../exerciseMeta';
 import { ErrorOverlay, NoInputOverlay, Overlay, RoundSummaryOverlay } from './RunOverlays';
@@ -36,7 +36,8 @@ import { firstDayResult, onLastFirstDayStep } from '../../session/firstDay';
 export function StaffSession(p: StaffSessionProps) {
   const { t } = useTranslation();
   const { keyLabel, headerLine, roundLabel } = useRunContext(p);
-  const { restart, skipListen, partialSummary } = useStaffSession(p.exercise, p.rate, { singAlongOnly: p.whole });
+  const mode = runMode(p.exercise, p.whole);
+  const { restart, skipListen, partialSummary } = useStaffSession(p.exercise, p.rate, mode);
   // felt, not heard: an audible click would reach the mic (see useHapticMetronome)
   useHapticMetronome(useSpeedStore((s) => s.metronome), p.exercise.bpm, p.rate);
 
@@ -54,10 +55,10 @@ export function StaffSession(p: StaffSessionProps) {
     partialSummary: p.whole ? partialSummary : undefined,
   });
   const listenPrompt = useListenPrompt(keyLabel, p.keyChange);
-  // the "listen" card, like the "your turn" one; a whole song has no preview
-  const listenIntro = useListenIntro(p.rate, !p.whole);
+  // the "listen" card, like the "your turn" one; a whole song has no
+  // preview, a range run hears its first key
+  const listenIntro = useListenIntro(p.rate, mode.listenFirst);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const progress = useRunProgress(p.exercise, p.whole);
   const meta = useExerciseMeta(p.exercise, estimateMinutes(p.exercise, p.rate, p.rounds, p.whole));
   const actions = useRunActions({ navigation: p.navigation, guided: p.guided, lastRound, restart, nextRound: p.onRoundDone });
 
@@ -82,7 +83,8 @@ export function StaffSession(p: StaffSessionProps) {
           context={headerLine}
           bpm={p.exercise.bpm}
           rate={p.rate}
-          progress={progress}
+          exercise={p.exercise}
+          mode={mode}
           onBack={p.navigation.goBack}
           onSettings={() => setSettingsOpen(true)}
         />
@@ -95,6 +97,8 @@ export function StaffSession(p: StaffSessionProps) {
         <View style={styles.canvas}>
           <PracticeCanvas
             targets={p.exercise.notes}
+            previewNotes={p.exercise.previewNotes}
+            demoNoteCount={p.exercise.demoNoteCount}
             rate={p.rate}
             bpm={p.exercise.bpm}
             running={canvasRunning}
@@ -141,7 +145,7 @@ export function StaffSession(p: StaffSessionProps) {
         <Overlay>
           <StageTransition
             title={t('staff.transition.title')}
-            body={cuesStartingNote(p.exercise) ? t('staff.transition.firstNote') : t('staff.transition.onYourOwn')}
+            body={t(cuesStartingNote(p.exercise) ? 'staff.transition.firstNote' : mode.singAlongOnly ? 'staff.transition.singAlong' : 'staff.transition.onYourOwn')}
           />
         </Overlay>
       )}
@@ -169,6 +173,7 @@ export function StaffSession(p: StaffSessionProps) {
           {...actions.summary}
           onShare={() =>
             p.navigation.navigate('ShareResult', {
+              kind: 'phrase',
               title: p.exercise.title,
               meta,
               score: summary.score,

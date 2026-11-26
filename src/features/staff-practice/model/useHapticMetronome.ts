@@ -8,16 +8,17 @@
  * gaps the rhythm grading reads as re-attacks. A ~10 ms tap is far too short
  * and aperiodic for the pitch detector to take for a note.
  *
- * The tap comes from the native `haptic-tick` module, played off the JS and
- * main threads. Phones that can't play a short, crisp tap get no metronome
+ * The taps come from the native `haptic-tick` module, timed and played off the
+ * JS and main threads. Phones that can't play a short, crisp tap get no metronome
  * at all (see `supportsHapticTick`): a buzz that smears across the beat is
  * worse than none.
  */
 import { useEffect } from 'react';
 import {
-  hapticTick,
   prepareHapticTick,
   releaseHapticTick,
+  startHapticBeats,
+  stopHapticBeats,
   supportsHapticTick,
 } from '../../../../modules/haptic-tick/src';
 import { startBeatClock } from '../lib/beatClock';
@@ -25,6 +26,8 @@ import { useStaffStore, type StaffStatus } from './staffStore';
 
 /** stages whose timeline is moving: preview, sing-along, solo */
 const TICKING: ReadonlySet<string> = new Set<StaffStatus>(['listen', 'accompanied', 'running']);
+
+const BEATS = { start: startHapticBeats, stop: stopHapticBeats };
 
 /**
  * @param bpm  the exercise's authored tempo — its notes are timed in beats of it
@@ -34,7 +37,7 @@ export function useHapticMetronome(enabled: boolean, bpm: number, rate: number):
   useEffect(() => {
     if (!enabled || !supportsHapticTick()) return;
     prepareHapticTick();
-    const stop = startBeatClock({ bpm, rate, store: useStaffStore, ticking: (s) => TICKING.has(s), onBeat: hapticTick });
+    const stop = startBeatClock({ bpm, rate, store: useStaffStore, ticking: (s) => TICKING.has(s), player: BEATS });
     return () => {
       stop();
       releaseHapticTick();

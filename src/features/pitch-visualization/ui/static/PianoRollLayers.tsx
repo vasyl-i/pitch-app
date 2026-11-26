@@ -103,7 +103,7 @@ const NOTE_NAME_ON_FILL = blackAlpha(0.55);
  * narrow for both keeps the sound: the pitch is already shown by its height,
  * the syllable is shown nowhere else.
  */
-export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, noteFont, showLabels }: {
+export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, noteFont, showLabels, muted = false }: {
   rects: TargetRect[];
   /** the sound to sing ("la", "brr") */
   font: SkFont | null;
@@ -112,11 +112,14 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, n
   /** the note's name ("C4"): smaller and bolder, so it never reads as a sound to sing */
   noteFont: SkFont | null;
   showLabels: boolean;
+  /** only being listened to: greyed out like a preview, its note names and sounds still shown */
+  muted?: boolean;
 }) {
   return (
     <>
       {rects.map((r, i) => {
         const radius = Math.min(r.height, r.width) / 2;
+        const fill = muted ? (r.active ? PREVIEW_FILL_ACTIVE : PREVIEW_FILL) : r.sung ? PILL : r.active ? PILL_EMPTY_ACTIVE : PILL_EMPTY;
         const room = r.width - LABEL_PAD * 2;
         const half = PILL_STROKE / 2;
         const labelled = showLabels && !!font && r.height >= MIN_LABEL_HEIGHT;
@@ -145,21 +148,21 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, n
                   opacity={opacity}
                 />
               ))}
-            {r.active && <RoundedRect x={r.x - 4} y={r.y - 4} width={r.width + 8} height={r.height + 8} r={radius + 4} color={PILL} opacity={0.18} />}
+            {r.active && <RoundedRect x={r.x - 4} y={r.y - 4} width={r.width + 8} height={r.height + 8} r={radius + 4} color={muted ? MUTED_GLOW : PILL} opacity={0.18} />}
             {/* sung: filled; not yet: a faint fill. Both carry the outline */}
-            <RoundedRect x={r.x} y={r.y} width={r.width} height={r.height} r={radius} color={r.sung ? PILL : r.active ? PILL_EMPTY_ACTIVE : PILL_EMPTY} />
+            <RoundedRect x={r.x} y={r.y} width={r.width} height={r.height} r={radius} color={fill} />
             <RoundedRect
               x={r.x + half}
               y={r.y + half}
               width={Math.max(0, r.width - PILL_STROKE)}
               height={Math.max(0, r.height - PILL_STROKE)}
               r={Math.max(0, radius - half)}
-              color={PILL}
+              color={muted ? PREVIEW_STROKE : PILL}
               style="stroke"
               strokeWidth={PILL_STROKE}
             />
             {showNote && noteFont && (
-              <SkiaText x={left} y={midY + noteFont.getSize() * 0.35} text={r.label} font={noteFont} color={r.sung ? NOTE_NAME_ON_FILL : PILL} />
+              <SkiaText x={left} y={midY + noteFont.getSize() * 0.35} text={r.label} font={noteFont} color={muted ? PREVIEW_TEXT : r.sung ? NOTE_NAME_ON_FILL : PILL} />
             )}
             {showSyl && sylFont && r.syllable && (
               <SkiaText
@@ -167,7 +170,7 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, n
                 y={midY + sylFont.getSize() * 0.35}
                 text={r.syllable}
                 font={sylFont}
-                color={r.sung ? palette.ink : whiteAlpha(0.92)}
+                color={muted ? MUTED_SYLLABLE : r.sung ? palette.ink : whiteAlpha(0.92)}
               />
             )}
           </Group>
@@ -177,11 +180,86 @@ export const TargetBlocks = memo(function TargetBlocks({ rects, font, fontFor, n
   );
 });
 
-/** the sung trail in the guide's two colours: green near the note, blue elsewhere; built on the UI thread */
-export function GuideTrailPaths({ paths }: { paths: { close: SharedValue<SkPath>; far: SharedValue<SkPath> } }) {
+/** a preview pill: grey, so it never reads as a note to sing; a little brighter while it sounds */
+const PREVIEW_FILL = whiteAlpha(0.06);
+const PREVIEW_FILL_ACTIVE = whiteAlpha(0.14);
+const PREVIEW_STROKE = whiteAlpha(0.28);
+const PREVIEW_TEXT = whiteAlpha(0.5);
+/** a muted pill keeps its sound readable, and a grey glow while it plays */
+const MUTED_SYLLABLE = whiteAlpha(0.7);
+const MUTED_GLOW = whiteAlpha(0.6);
+/** between a pill and the tag over it: clear of the playing note's 4px glow too */
+const TAG_GAP = 10;
+
+/** A word over one note's pill, centred: which note the listen step wants listened to. */
+export const NoteTag = memo(function NoteTag({ x, width, top, text, font }: {
+  /** the pill's left edge and width */
+  x: number;
+  width: number;
+  /** the pill's top edge */
+  top: number;
+  text: string;
+  font: SkFont;
+}) {
+  const textW = font.measureText(text).width;
+  // on a very short roll the tag stays on the canvas rather than off its top
+  return <SkiaText x={x + (width - textW) / 2} y={Math.max(font.getSize(), top - TAG_GAP)} text={text} font={font} color={MUTED_SYLLABLE} />;
+});
+
+/** the narrowest preview pill that still holds its label */
+export function previewPillWidth(label: string, font: SkFont): number {
+  return LABEL_PAD * 2 + font.measureText(label).width;
+}
+
+/** Notes only to listen to (the next key's first note), greyed out and labelled as a preview. */
+export const PreviewBlocks = memo(function PreviewBlocks({ rects, label, font, fontFor }: {
+  rects: TargetRect[];
+  label: string;
+  font: SkFont | null;
+  /** the font that can draw `text` (a Cyrillic label needs the fallback face) */
+  fontFor: (text: string) => SkFont | null;
+}) {
+  const labelFont = font && label ? (fontFor(label) ?? font) : null;
+  const labelW = labelFont ? labelFont.measureText(label).width : 0;
   return (
     <>
+      {rects.map((r) => {
+        const radius = Math.min(r.height, r.width) / 2;
+        const half = PILL_STROKE / 2;
+        const showLabel = r.height >= MIN_LABEL_HEIGHT && labelW <= r.width - LABEL_PAD * 2;
+        return (
+          <Group key={r.x}>
+            <RoundedRect x={r.x} y={r.y} width={r.width} height={r.height} r={radius} color={r.active ? PREVIEW_FILL_ACTIVE : PREVIEW_FILL} />
+            <RoundedRect
+              x={r.x + half}
+              y={r.y + half}
+              width={Math.max(0, r.width - PILL_STROKE)}
+              height={Math.max(0, r.height - PILL_STROKE)}
+              r={Math.max(0, radius - half)}
+              color={PREVIEW_STROKE}
+              style="stroke"
+              strokeWidth={PILL_STROKE}
+            />
+            {showLabel && labelFont && (
+              <SkiaText x={r.x + (r.width - labelW) / 2} y={r.y + r.height / 2 + labelFont.getSize() * 0.35} text={label} font={labelFont} color={PREVIEW_TEXT} />
+            )}
+          </Group>
+        );
+      })}
+    </>
+  );
+});
+
+/** the sung trail in the guide's two colours: green near the note, blue elsewhere; built on the UI thread */
+export function GuideTrailPaths({ paths }: {
+  /** the open chunk and the closed ones in view (see useLiveTrailPaths) */
+  paths: { close: SharedValue<SkPath>; far: SharedValue<SkPath>; settledClose: SharedValue<SkPath>; settledFar: SharedValue<SkPath> };
+}) {
+  return (
+    <>
+      <Path path={paths.settledFar} color={palette.pitchFar} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
       <Path path={paths.far} color={palette.pitchFar} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
+      <Path path={paths.settledClose} color={palette.pitchClose} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
       <Path path={paths.close} color={palette.pitchClose} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" />
     </>
   );

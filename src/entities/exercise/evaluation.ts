@@ -248,11 +248,22 @@ function summarize(noteCount: number, grades: NoteGrade[]): PhraseSummary {
   return { avgCents, stability, rhythm, longestStableSec, score, results };
 }
 
-/** Grade a whole phrase in one pass — used for the end-of-run summary. */
-export function gradePhrase(notes: TargetNote[], frames: GradeFrame[]): PhraseSummary {
+/**
+ * What comes right before note `i`, for timing its arrival: the preview that
+ * leads into it, else the note before. A singer humming along with the preview
+ * arrives on the note already on pitch, as on a repeated note, and must not
+ * lose its timing for that.
+ */
+function precedingNote(notes: TargetNote[], previews: readonly TargetNote[], i: number): TargetNote | undefined {
+  const { start } = notes[i];
+  return previews.find((p) => p.start < start && Math.abs(start - (p.start + p.duration)) < REATTACK_GAP_SEC) ?? notes[i - 1];
+}
+
+/** Grade a whole phrase in one pass — used for the end-of-run summary. `previews` are never graded. */
+export function gradePhrase(notes: TargetNote[], frames: GradeFrame[], previews: readonly TargetNote[] = []): PhraseSummary {
   return summarize(
     notes.length,
-    notes.map((note, i) => gradeNote(note, i, frames, notes[i - 1]))
+    notes.map((note, i) => gradeNote(note, i, frames, precedingNote(notes, previews, i)))
   );
 }
 
@@ -284,7 +295,7 @@ export interface PhraseEvaluator {
  * extract one note. That is quadratic in a hot callback on a JS thread this
  * app is already careful about.
  */
-export function createPhraseEvaluator(notes: TargetNote[]): PhraseEvaluator {
+export function createPhraseEvaluator(notes: TargetNote[], previews: readonly TargetNote[] = []): PhraseEvaluator {
   const frames: GradeFrame[] = [];
   let gradedUpto = -1;
 
@@ -298,20 +309,20 @@ export function createPhraseEvaluator(notes: TargetNote[]): PhraseEvaluator {
       for (let i = gradedUpto + 1; i < notes.length; i++) {
         const n = notes[i];
         if (n.start + n.duration > upto) break;
-        out.push(gradeNote(n, i, frames, notes[i - 1]).result);
+        out.push(gradeNote(n, i, frames, precedingNote(notes, previews, i)).result);
         gradedUpto = i;
       }
       return out;
     },
 
     summary() {
-      return gradePhrase(notes, frames);
+      return gradePhrase(notes, frames, previews);
     },
 
     summaryUpTo(upto) {
       let reached = 0;
       while (reached < notes.length && notes[reached].start + notes[reached].duration <= upto) reached++;
-      return reached === 0 ? null : gradePhrase(notes.slice(0, reached), frames);
+      return reached === 0 ? null : gradePhrase(notes.slice(0, reached), frames, previews);
     },
 
     reset() {

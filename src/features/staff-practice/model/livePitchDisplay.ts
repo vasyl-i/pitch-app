@@ -8,8 +8,9 @@
  * thirty. Display only: nothing here is ever read back into grading.
  */
 import { makeMutable } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import { createNoteStabilizer } from '@/shared/lib/noteStabilizer';
-import { CLOSE_CENTS, guideColorForCents, midiToFreq } from '@/shared/lib/music';
+import { CLOSE_CENTS, guideColorForCents } from '@/shared/lib/music';
 import { noteName } from '@/shared/lib/staff';
 import { t } from '@/shared/i18n';
 import type { LiveTrailFeed } from '@/features/pitch-visualization';
@@ -27,25 +28,40 @@ export const centsText = makeMutable('');
 export const centsColor = makeMutable(guideColorForCents(null));
 /** a nudge under the live dot ("Go a bit higher"); '' when close, silent or without a target */
 export const tipText = makeMutable('');
-/** e.g. '220 Hz'; '' while silent */
-export const hzText = makeMutable('');
 /**
- * The newest trail samples, for the canvas to append on the UI thread (see
- * useLiveTrailPaths): only a tail, so a write stays small, and long enough
- * that a UI frame or two missed loses nothing. `epoch` moves on a clear.
+ * The stage's sung samples, for the canvas to draw on the UI thread (see
+ * useLiveTrailPaths). The list lives there: each update sends only the new
+ * samples, appended in order, so none is lost however late the UI thread gets
+ * to them. `epoch` moves on a clear.
  */
-export const liveTrail = makeMutable<LiveTrailFeed>({ epoch: 0, samples: [] });
-/** ~0.5-0.8 s of frames */
-const TRAIL_TAIL = 24;
+export const liveTrail = makeMutable<LiveTrailFeed>({ epoch: -1, samples: [] });
 let trailEpoch = 0;
-/** the newest sample's time last written: nothing new, no write */
-let publishedT = -Infinity;
 
-export function publishTrail(trail: readonly SungSample[]) {
-  const last = trail[trail.length - 1];
-  if (!last || last.t === publishedT) return;
-  publishedT = last.t;
-  liveTrail.value = { epoch: trailEpoch, samples: trail.slice(-TRAIL_TAIL) };
+/** `flat`: t, midi, cents of each new sample in turn (cents NaN for none), cheap to send */
+function appendTrail(epoch: number, flat: number[]) {
+  'worklet';
+  const feed = liveTrail.value;
+  // a straggler from before a clear
+  if (epoch < feed.epoch) return;
+  const samples = epoch === feed.epoch ? feed.samples : [];
+  for (let i = 0; i < flat.length; i += 3) {
+    samples.push({ t: flat[i], midi: flat[i + 1], cents: Number.isNaN(flat[i + 2]) ? null : flat[i + 2] });
+  }
+  // the same list in a new feed, so whoever follows it sees the change
+  liveTrail.value = { epoch, samples };
+}
+
+function resetTrail(epoch: number) {
+  'worklet';
+  liveTrail.value = { epoch, samples: [] };
+}
+
+/** the samples sung since the last call */
+export function publishTrail(fresh: readonly SungSample[]) {
+  if (fresh.length === 0) return;
+  const flat: number[] = [];
+  for (const s of fresh) flat.push(s.t, s.midi, s.cents ?? NaN);
+  scheduleOnUI(appendTrail, trailEpoch, flat);
 }
 
 const stabilizer = createNoteStabilizer();
@@ -62,9 +78,14 @@ function nextTip(cents: number | null): typeof tip {
   return null;
 }
 
+/** what each value was last set to: reading it back off the shared value would block this thread on the UI one */
+const lastPut = new Map<object, unknown>();
+
 /** write only on change — every write is a hop to the UI thread */
 function put<T>(sv: { value: T }, next: T) {
-  if (sv.value !== next) sv.value = next;
+  if (lastPut.has(sv) && Object.is(lastPut.get(sv), next)) return;
+  lastPut.set(sv, next);
+  sv.value = next;
 }
 
 export function publishLivePitch(midi: number | null, cents: number | null) {
@@ -76,7 +97,6 @@ export function publishLivePitch(midi: number | null, cents: number | null) {
   put(centsColor, guideColorForCents(cents));
   tip = nextTip(cents);
   put(tipText, tip === 'higher' ? t('staff.tip.higher') : tip === 'lower' ? t('staff.tip.lower') : '');
-  put(hzText, midi === null ? '' : t('pitch.hz', { value: Math.round(midiToFreq(midi)) }));
 }
 
 export function clearLivePitch() {
@@ -84,6 +104,5 @@ export function clearLivePitch() {
   tip = null;
   publishLivePitch(null, null);
   trailEpoch += 1;
-  publishedT = -Infinity;
-  liveTrail.value = { epoch: trailEpoch, samples: [] };
+  scheduleOnUI(resetTrail, trailEpoch);
 }

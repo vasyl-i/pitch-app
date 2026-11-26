@@ -114,7 +114,8 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', paddingTop: spacing.xs, marginBottom: spacing.sm },
   compactHeader: { marginBottom: 0 },
   progress: { alignSelf: 'stretch', marginTop: spacing.sm },
-  titleBlock: { alignItems: 'center', marginTop: 60 },
+  // the progress bar sits at the very top; the title keeps its place lower down
+  titleBlock: { alignItems: 'center', marginTop: 140 },
   compactTitleBlock: { alignItems: 'center', marginTop: spacing.md },
   titleHidden: { opacity: 0 },
   subtitle: { marginTop: 20 },

@@ -1,5 +1,7 @@
 /** Staff-based melody practice: the session runtime and its renderer. */
 export { cuesStartingNote, useListenIntro, useStaffSession } from './model/useStaffSession';
+export { runMode } from './lib/runMode';
+export type { RunMode } from './lib/runMode';
 export { useStaffStore } from './model/staffStore';
 export { useTakePlayback } from './model/useTakePlayback';
 export { useMelodyPreview } from './model/useMelodyPreview';

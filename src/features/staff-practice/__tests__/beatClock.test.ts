@@ -1,119 +1,77 @@
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { test } from 'node:test';
 import { HAPTIC_LEAD_MS, startBeatClock, type BeatClockState } from '../lib/beatClock';
 
-/** a store whose playhead advances like a run's: published every `publishMs` */
-function fakeRun(rate: number, publishMs = 33) {
+/** a store set by hand, and a player that records what it is told */
+function setup({ bpm, rate = 1 }: { bpm: number; rate?: number }) {
   let state: BeatClockState = { status: 'loading', position: 0, positionUpdatedAt: 0 };
   const listeners = new Set<(s: BeatClockState, p: BeatClockState) => void>();
+  const calls: (['start', number, number] | ['stop'])[] = [];
   const set = (patch: Partial<BeatClockState>) => {
     const prev = state;
     state = { ...state, ...patch };
     for (const l of listeners) l(state, prev);
   };
-  let startedAt = 0;
-  let from = 0;
-  let publisher: ReturnType<typeof setInterval> | null = null;
-  return {
+  const stop = startBeatClock({
+    bpm,
+    rate,
     store: {
       getState: () => state,
-      subscribe: (l: (s: BeatClockState, p: BeatClockState) => void) => {
+      subscribe: (l) => {
         listeners.add(l);
         return () => listeners.delete(l);
       },
     },
-    /** start the timeline at phrase time `at` (negative = lead-in) */
-    play(status: string, at: number) {
-      startedAt = Date.now();
-      from = at;
-      set({ position: at, positionUpdatedAt: startedAt, status });
-      if (publisher) clearInterval(publisher);
-      publisher = setInterval(() => {
-        set({ position: from + ((Date.now() - startedAt) / 1000) * rate, positionUpdatedAt: Date.now() });
-      }, publishMs);
+    ticking: (s) => s === 'listen' || s === 'running',
+    player: {
+      start: (zeroAt, interval) => calls.push(['start', zeroAt, interval]),
+      stop: () => calls.push(['stop']),
     },
-    stop(status: string) {
-      if (publisher) clearInterval(publisher);
-      set({ status });
-    },
-  };
+  });
+  return { set, stop, calls };
 }
 
-const ticking = (s: string) => s === 'listen' || s === 'running';
-
-/** advance fake time in 1 ms steps, so each timer sees the clock it fires at */
-function advance(ms: number) {
-  for (let i = 0; i < ms; i++) mock.timers.tick(1);
-}
-
-test('taps once per beat, on the beat, through a count-in', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
-  try {
-    const run = fakeRun(1);
-    const beats: { beat: number; at: number }[] = [];
-    const stop = startBeatClock({ bpm: 120, rate: 1, store: run.store, ticking, onBeat: (beat) => beats.push({ beat, at: Date.now() }) });
-    run.play('listen', -1);
-    advance(3_000); // −1 s … +2 s at 0.5 s a beat
-    stop();
-    assert.deepEqual(beats.map((b) => b.beat), [-2, -1, 0, 1, 2, 3, 4]);
-    // each tap a touch ahead of its beat, to be felt on it (beat 0 lands 1 s
-    // after the start; the first count-in beat is the start itself)
-    for (const { beat, at } of beats) {
-      const due = Math.max(1_000_000, 1_000_000 + 1_000 + beat * 500 - HAPTIC_LEAD_MS);
-      assert.ok(Math.abs(at - due) <= 5, `beat ${beat} at ${at}`);
-    }
-  } finally {
-    mock.timers.reset();
-  }
+test('lines beat zero up with the phrase, a touch early, through a count-in', () => {
+  const run = setup({ bpm: 120 });
+  // a second of lead-in: beat zero is a second away
+  run.set({ position: -1, positionUpdatedAt: 1_000_000 });
+  assert.deepEqual(run.calls, [], 'not ticking yet');
+  run.set({ status: 'listen' });
+  assert.deepEqual(run.calls, [['start', 1_001_000 - HAPTIC_LEAD_MS, 500]]);
 });
 
-test('follows the playback speed and stays quiet between stages', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
-  try {
-    const run = fakeRun(1.5, 100);
-    const beats: number[] = [];
-    const stop = startBeatClock({ bpm: 90, rate: 1.5, store: run.store, ticking, onBeat: (b) => beats.push(b) });
-    run.play('running', 0);
-    advance(2_000); // 3 s of phrase at 90 bpm (0.667 s a beat): beats 0–4
-    run.stop('transition');
-    advance(2_000);
-    stop();
-    assert.deepEqual(beats, [0, 1, 2, 3, 4]);
-  } finally {
-    mock.timers.reset();
+test('a playhead running true says nothing again, however often it is published', () => {
+  const run = setup({ bpm: 90, rate: 1.5 });
+  run.set({ status: 'running', position: 0, positionUpdatedAt: 1_000_000 });
+  for (let ms = 33; ms < 5_000; ms += 33) {
+    // stamped a little late now and then, as on a busy thread
+    run.set({ position: (ms / 1000) * 1.5, positionUpdatedAt: 1_000_000 + ms + (ms % 4) * 5 });
   }
+  assert.equal(run.calls.length, 1);
+  const [, , interval] = run.calls[0] as ['start', number, number];
+  assert.ok(Math.abs(interval - 60_000 / 90 / 1.5) < 1e-9, 'beats at the playback speed');
 });
 
-test('a restart counts again from the top, without a double tap', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
-  try {
-    const run = fakeRun(1);
-    const beats: number[] = [];
-    const stop = startBeatClock({ bpm: 120, rate: 1, store: run.store, ticking, onBeat: (b) => beats.push(b) });
-    run.play('listen', 0);
-    advance(1_100); // beats 0, 1, 2
-    run.play('listen', 0); // restarted
-    advance(600); // beats 0, 1
-    stop();
-    assert.deepEqual(beats, [0, 1, 2, 0, 1]);
-  } finally {
-    mock.timers.reset();
-  }
+test('a late first stamp is corrected by the first good one', () => {
+  const run = setup({ bpm: 120 });
+  run.set({ status: 'running', position: 0, positionUpdatedAt: 1_000_030 });
+  run.set({ position: 0.1, positionUpdatedAt: 1_000_100 });
+  assert.deepEqual(run.calls.at(-1), ['start', 1_000_000 - HAPTIC_LEAD_MS, 500]);
+  assert.equal(run.calls.length, 2);
 });
 
-test('a busy JS thread makes taps late, never missing — at any speed', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
-  try {
-    const run = fakeRun(2);
-    const beats: number[] = [];
-    const stop = startBeatClock({ bpm: 120, rate: 2, store: run.store, ticking, onBeat: (b) => beats.push(b) });
-    run.play('running', 0);
-    // timers only get to run every 35 ms; 3 s at double speed is 6 s of
-    // phrase, beats 0–11 (a 40 ms phrase-time window used to drop most)
-    for (let i = 0; i < 85; i++) mock.timers.tick(35);
-    stop();
-    assert.deepEqual(beats, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-  } finally {
-    mock.timers.reset();
-  }
+test('follows a restart, stops between stages and when the run is left', () => {
+  const run = setup({ bpm: 120 });
+  run.set({ status: 'listen', position: 0, positionUpdatedAt: 1_000_000 });
+  run.set({ position: -2, positionUpdatedAt: 1_003_000 }); // restarted
+  assert.deepEqual(run.calls.at(-1), ['start', 1_005_000 - HAPTIC_LEAD_MS, 500]);
+  run.set({ status: 'transition' });
+  assert.deepEqual(run.calls.at(-1), ['stop']);
+  run.set({ position: 1, positionUpdatedAt: 1_008_000 });
+  assert.equal(run.calls.length, 3, 'quiet between stages');
+  run.set({ status: 'running' });
+  run.stop();
+  assert.deepEqual(run.calls.at(-1), ['stop']);
+  run.set({ position: 2, positionUpdatedAt: 1_020_000 });
+  assert.equal(run.calls.length, 5, 'nothing after the stop');
 });

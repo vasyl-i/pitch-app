@@ -3,9 +3,6 @@ import type { exercises as en } from '../en/exercises';
 
 export const exercises: PtLocaleShape<typeof en> = {
   subtitle: 'Pratique qualquer exercício ao seu ritmo.',
-  addedTo: 'Adicionado a {{day}}',
-  addToPlan: 'Adicionar ao plano semanal',
-  addToDay: 'Adicionar ao dia',
   best: 'melhor {{score}}',
   speedA11y: 'Velocidade {{bpm}} batidas por minuto',
   bpm: '{{bpm}} bpm',
@@ -15,6 +12,16 @@ export const exercises: PtLocaleShape<typeof en> = {
   wholeSong: 'Canção inteira',
   wholeSongA11y: 'Cantar a canção inteira',
   highToLow: 'Do agudo ao grave',
-  alreadySet: '{{count}} já definidos para {{day}}',
-  empty: 'Vazio',
+  premium: {
+    subtitle: 'Tenha acesso ilimitado aos exercícios',
+    unlock: 'Desbloquear',
+  },
+  menu: {
+    label: 'Mais opções',
+    addToToday: 'Adicionar à prática de hoje',
+    about: 'Sobre o exercício',
+    added: 'Adicionado à prática de hoje',
+    addedBody: 'Só por hoje — o seu plano mantém-se.',
+    alreadyAdded: 'Já está na prática de hoje',
+  },
 };

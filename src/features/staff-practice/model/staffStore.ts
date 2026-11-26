@@ -46,9 +46,11 @@ export interface SungSample {
  * is, which target note is under it. It is what makes the demonstration legible
  * and it says nothing about the singer.
  *
- * `PitchState` is written only by microphone frames: the detected pitch, its
- * deviation, the trail, the verdicts. Nothing the app plays may ever appear
- * here.
+ * `PitchUpdate` is written only by microphone frames: the detected pitch, its
+ * deviation, the trail. Nothing the app plays may ever appear here. It goes
+ * straight to the shared values the screen draws from (see livePitchDisplay)
+ * and is not kept in the store: thirty updates a second would wake every
+ * subscriber for state none of them reads.
  *
  * They meet on screen and nowhere else. Keeping them as separate setters means
  * a playback tick physically cannot clear a live pitch, and a mic frame cannot
@@ -63,17 +65,15 @@ interface PlaybackState {
   currentTargetMidi: number | null;
 }
 
-interface PitchState {
-  /** live sung pitch (smoothed), null while silent */
+interface PitchUpdate {
+  /** live sung pitch, null while silent */
   liveMidi: number | null;
   liveCents: number | null;
-  /** trailing sung samples for the overlay (~last 6s) */
-  trail: SungSample[];
-  /** live mic amplitude (AC-level RMS), 0 when silent */
-  liveRms: number;
+  /** the samples sung since the last update */
+  trail: readonly SungSample[];
 }
 
-interface StaffState extends PlaybackState, PitchState {
+interface StaffState extends PlaybackState {
   status: StaffStatus;
   errorMessage: string | null;
   /** the error is a denied mic permission: only the system Settings can fix it */
@@ -99,8 +99,8 @@ interface StaffState extends PlaybackState, PitchState {
   setError: (message: string, micDenied?: boolean) => void;
   /** playback pipeline only */
   setPlayback: (p: PlaybackState) => void;
-  /** microphone pipeline only — trail is optional so it can update at a lower rate */
-  setPitch: (p: Omit<PitchState, 'trail'> & { trail?: SungSample[] }) => void;
+  /** microphone pipeline only */
+  setPitch: (p: PitchUpdate) => void;
   addResult: (result: NoteResult) => void;
   setAccompaniedSummary: (summary: PhraseSummary) => void;
   setSummary: (summary: PhraseSummary, comparison: AttemptComparison | null) => void;
@@ -116,16 +116,8 @@ const blankPlayback: PlaybackState = {
   currentTargetMidi: null,
 };
 
-const blankPitch: PitchState = {
-  liveMidi: null,
-  liveCents: null,
-  trail: [],
-  liveRms: 0,
-};
-
 const initial = {
   ...blankPlayback,
-  ...blankPitch,
   status: 'idle' as StaffStatus,
   errorMessage: null,
   errorMicDenied: false,
@@ -146,8 +138,7 @@ export const useStaffStore = create<StaffState>((set) => ({
   // the on-screen readout reads the shared values, not these fields — see livePitchDisplay
   setPitch: (p) => {
     publishLivePitch(p.liveMidi, p.liveCents);
-    if (p.trail) publishTrail(p.trail);
-    set(p.trail !== undefined ? p : { liveMidi: p.liveMidi, liveCents: p.liveCents, liveRms: p.liveRms });
+    publishTrail(p.trail);
   },
   addResult: (result) =>
     set((s) => ({
@@ -160,12 +151,12 @@ export const useStaffStore = create<StaffState>((set) => ({
   // and trail must not sit under the unaided one, which is a fresh performance
   clearStageFeedback: () => {
     clearLivePitch();
-    set({ ...blankPlayback, ...blankPitch, trail: [], noteResults: {}, lastVerdict: null });
+    set({ ...blankPlayback, noteResults: {}, lastVerdict: null });
   },
   // the audio route is a property of the device, not of the run — a restart
   // must not forget that headphones are plugged in
   reset: () => {
     clearLivePitch();
-    set((s) => ({ ...initial, noteResults: {}, trail: [], outputIsolated: s.outputIsolated }));
+    set((s) => ({ ...initial, noteResults: {}, outputIsolated: s.outputIsolated }));
   },
 }));

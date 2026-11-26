@@ -14,6 +14,10 @@ export const exercise: LocaleShape<typeof en> = {
     wrong: 'Не та нота',
     missed: 'Пропущено',
   },
+  rangeRun: {
+    title: '{{title}}: вгору і назад',
+    source: 'Через ваш діапазон і назад униз',
+  },
   comparison: {
     improved: 'Чудово! Без підказки ви заспівали ще краще.',
     held: 'Чудова робота! Ви майже готові співати це самостійно.',

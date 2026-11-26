@@ -1,4 +1,5 @@
 import { currentLanguage, localizeContent, type Language } from '../../shared/i18n';
+import { buildRangeRun, canRangeRun, rangeRunBaseId } from './rangeRun';
 import { seq } from './sequence';
 import { techniqueExercises } from './technique';
 import { generatedBasicExercises, generatedAdvancedExercises } from './generated';
@@ -563,6 +564,11 @@ export function isSong(e: Pick<Exercise, 'category'>): boolean {
   return e.category === 'melody';
 }
 
+/** Sung with the melody sounding, after hearing it (or a section of it): songs and range runs. */
+export function singsAlong(e: Pick<Exercise, 'category' | 'demoNoteCount'>): boolean {
+  return isSong(e) || e.demoNoteCount !== undefined;
+}
+
 /** the sound a note is sung on when the exercise names none: a neutral "la" */
 const DEFAULT_SYLLABLE = 'La';
 
@@ -601,5 +607,11 @@ export const exercises: Exercise[] = localizeContent('exercise', library, (e) =>
 /** Named `melodyById` rather than `exerciseById` — ear-training already owns
  *  that name for its own drill definitions, and the two are different things. */
 export function melodyById(id: string): Exercise | undefined {
+  const runBase = rangeRunBaseId(id);
+  if (runBase !== null) {
+    // a range run in its default shape; a lesson builds its own from the step's shape
+    const base = exercises.find((e) => e.id === runBase);
+    return base && canRangeRun(base) ? buildRangeRun(base) : undefined;
+  }
   return exercises.find((e) => e.id === id);
 }

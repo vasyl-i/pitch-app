@@ -16,6 +16,8 @@ export type {
   LearningPreferences,
   LessonSlot,
   LessonStep,
+  LessonFinale,
+  FinaleMode,
   MasteryBand,
   Recommendation,
   ReviewState,
@@ -32,7 +34,7 @@ export { ALL_SKILLS, GOAL_LABELS, IMPROVEMENT_GOAL_LABELS, SKILL_LABELS, SLOT_LA
 
 export { useLearningStore, emptySkills } from './model/learningStore';
 export { usePreferencesStore, DEFAULT_PREFERENCES, GENRE_OPTIONS, GENRE_LABELS } from './model/preferencesStore';
-export { useLessonSessionStore, nextGuidedStep, guidedStepTitle, lessonStartedOn } from './model/lessonSessionStore';
+export { useLessonSessionStore, nextGuidedStep, guidedStepTitle, lessonStartedOn, isExtraSlot } from './model/lessonSessionStore';
 export type { GuidedStep, PartialProgress } from './model/lessonSessionStore';
 
 export { startLearningTracker } from './lib/tracker';
@@ -73,7 +75,6 @@ export {
   FIRST_DAY_ENTRIES,
   FIRST_DAY_EXERCISES,
   HEADLINER_SCORE,
-  LEVEL_DAILY_MINUTES,
   LEVEL_EXPERIENCE,
   RISING_STAR_SCORE,
   SINGING_LEVELS,
@@ -104,3 +105,4 @@ export {
   dayIsCustom,
 } from './lib/weeklyPlan';
 export type { PlanFit } from './lib/weeklyPlan';
+export * from './lib/program';

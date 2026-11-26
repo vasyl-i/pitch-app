@@ -3,12 +3,12 @@
  * your streak, and one exit back Home. No decisions, just the win.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
-import { useLessonSessionStore } from '@/features/learning';
+import { programCoolDown, useLessonSessionStore } from '@/features/learning';
 import { useProgressStore } from '@/features/progress';
 import { usePaywall, usePremiumStatus } from '@/features/subscription';
-import { AppText, Button, CalendarIcon, COMPACT_SCREEN, ExercisesIcon, Screen, TimeIcon, useBottomInset } from '@/shared/ui';
+import { Button, CircleIconButton, COMPACT_SCREEN, Screen, useBottomInset } from '@/shared/ui';
 import { spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import { track } from '@/shared/lib/analytics';
@@ -16,9 +16,11 @@ import { maybeAskForReview } from '@/shared/lib/storeReview';
 import type { RootScreenProps } from '@/app/navigation/types';
 import { resetToTab } from '@/app/navigation/resetToTab';
 import { useTodaySummary } from './useTodaySummary';
-import { CompleteStatTile } from './CompleteStatTile';
+import { DaySummary } from './DaySummary';
 import { UnlockCard } from './UnlockCard';
-import { ShareCardModal } from './ShareCardModal';
+import { CoolDownCard } from './CoolDownCard';
+import { programDayToday, programInput } from '../lessonFlow';
+import ShareIcon from '../../../../assets/svg/ShareIcon';
 
 /** let the screen settle before the rating sheet may appear over it */
 const REVIEW_DELAY_MS = 1500;
@@ -31,8 +33,11 @@ export function PracticeCompleteScreen({ navigation }: RootScreenProps<'Practice
   const { isPremium } = usePremiumStatus();
   const openPaywall = usePaywall('practice-complete');
   const today = useTodaySummary();
+  const day = { steps: stepCount, pitchAccuracy: today.pitchAccuracy, perfectNotes: today.perfectNotes, rhythm: today.rhythm };
   const totalSessions = useProgressStore((s) => s.sessions.length);
-  const [shareOpen, setShareOpen] = useState(false);
+  // offered after the program's finale only (not after the first day's fixed list)
+  const hasFinale = useLessonSessionStore((s) => s.steps.some((step) => step.finale));
+  const [coolDown] = useState(() => (hasFinale ? programCoolDown(programInput(), programDayToday()) : undefined));
 
   // asked once per visit, from the numbers the screen opened with
   const reviewStats = useRef({ streak: today.streak, totalSessions });
@@ -43,34 +48,30 @@ export function PracticeCompleteScreen({ navigation }: RootScreenProps<'Practice
 
   const openShare = () => {
     track('share_card_opened', { streak: today.streak });
-    setShareOpen(true);
+    navigation.navigate('ShareResult', { kind: 'day', streak: today.streak, exerciseCount: today.count, ...day });
   };
 
   return (
     <Screen noHorizontalPadding noBottomPadding>
+      <View style={styles.header}>
+        <CircleIconButton label={t('session.complete.share')} onPress={openShare} icon={<ShareIcon width={18} height={18} viewBox="0 0 16 16" />} />
+      </View>
       <BlurTargetView ref={blurTargetRef} collapsable={false} style={styles.fill}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 5 * spacing.xxl }]}>
-          <Image source={require('../../../../assets/practice-complete.png')} />
-          <AppText variant="score" center>
-            {t('session.complete.title')}
-          </AppText>
-          <AppText variant="heading" weight="regular" center gradient style={styles.subtitle}>
-            {t('session.complete.subtitle', { count: stepCount })}
-          </AppText>
+          <DaySummary day={day} />
 
-          <View style={styles.tiles}>
-            <CompleteStatTile icon={<TimeIcon />} value={today.time} label={t('session.complete.timeToday')} />
-            <CompleteStatTile
-              icon={<CalendarIcon />}
-              value={t('common.daysShort', { count: today.streak })}
-              label={t('session.complete.daysInARow', { count: today.streak })}
+          {coolDown && (
+            <CoolDownCard
+              title={coolDown.title}
+              onPress={() => {
+                track('cool_down_opened', { exercise: coolDown.id });
+                // on its own, not as a lesson step: it never counts toward the day
+                navigation.navigate('MelodyPractice', { exerciseId: coolDown.id, guided: false });
+              }}
             />
-            <CompleteStatTile icon={<ExercisesIcon />} value={String(today.count)} label={t('session.complete.exercises', { count: today.count })} />
-          </View>
+          )}
 
-          <Button title={t('session.complete.share')} variant="ghost" onPress={openShare} style={styles.share} />
-
-          {!isPremium && <UnlockCard onPress={openPaywall} />}
+          {/*{!isPremium && <UnlockCard onPress={openPaywall} />}*/}
         </ScrollView>
       </BlurTargetView>
 
@@ -89,22 +90,13 @@ export function PracticeCompleteScreen({ navigation }: RootScreenProps<'Practice
         />
       </BlurView>
 
-      <ShareCardModal
-        visible={shareOpen}
-        onClose={() => setShareOpen(false)}
-        streak={today.streak}
-        time={today.time}
-        exerciseCount={today.count}
-      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { alignItems: 'center', paddingTop: COMPACT_SCREEN ? 20 : 80, paddingHorizontal: spacing.lg },
-  subtitle: { marginTop: spacing.lg, paddingHorizontal: COMPACT_SCREEN ? 0 : spacing.xl },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: spacing.xl },
-  share: { alignSelf: 'stretch', marginTop: spacing.lg },
+  header: { alignItems: 'flex-end', paddingHorizontal: spacing.lg },
+  content: { alignItems: 'center', paddingTop: COMPACT_SCREEN ? 0 : 32, paddingHorizontal: spacing.lg },
   footer: { gap: 20, paddingTop: spacing.md, position: 'absolute', alignSelf: 'center', width: '100%', bottom: 0, paddingHorizontal: spacing.lg },
 });

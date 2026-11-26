@@ -11,6 +11,7 @@
  * pass with the speaker live. See `outputRoute` for why that asymmetry matters.
  */
 import { AudioManager } from 'react-native-audio-api';
+import { currentOutputDevice } from './latencyWatcher';
 import { isPrivateOutput } from './outputRoute';
 
 /** Is every current output route inaudible to the built-in mic? */
@@ -21,6 +22,16 @@ export async function outputIsPrivate(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Are headphones connected, as far as a one-off prompt needs to know? Looser
+ * than `outputIsPrivate`: Bluetooth output reported by our own native module
+ * counts on its own, so a prompt to put headphones on isn't shown to someone
+ * already wearing them. A Bluetooth speaker counts too (see `outputRoute`).
+ */
+export async function headphonesConnected(): Promise<boolean> {
+  return currentOutputDevice().bluetooth || (await outputIsPrivate());
 }
 
 /**

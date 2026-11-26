@@ -14,7 +14,8 @@
  * under plain `node --test`.)
  */
 import { categoryMeta, categoryTier, type ExerciseCategory } from '../../../entities/exercise/categories';
-import { exercises as melodyLibrary, isSong, offeredIn } from '../../../entities/exercise/library';
+import { exercises as melodyLibrary, isSong, melodyById, offeredIn } from '../../../entities/exercise/library';
+import { rangeRunBaseId } from '../../../entities/exercise/rangeRun';
 import { localizeContent } from '../../../shared/i18n';
 import type { Activity, LessonRole, SkillId } from '../model/types';
 
@@ -44,6 +45,7 @@ const EAR_DRILLS: Omit<Activity, 'minutes'>[] = [
     secondsPerRep: 6,
     challenge: 0.2,
     rounds: 4,
+    listeningOnly: true,
     maxRounds: 4,
   },
   {
@@ -78,6 +80,7 @@ const EAR_DRILLS: Omit<Activity, 'minutes'>[] = [
     secondsPerRep: 9,
     challenge: 0.4,
     rounds: 6,
+    listeningOnly: true,
   },
   {
     kind: 'ear',
@@ -299,5 +302,11 @@ export function recordedExerciseTitle(exerciseId: string, savedTitle: string): s
 }
 
 export function activityById(kind: Activity['kind'], id: string): Activity | undefined {
-  return ALL_ACTIVITIES.find((a) => a.kind === kind && a.id === id);
+  const found = ALL_ACTIVITIES.find((a) => a.kind === kind && a.id === id);
+  if (found || kind !== 'melody') return found;
+  // a range run (the daily finale) is its base exercise sung through the range
+  const baseId = rangeRunBaseId(id);
+  const base = baseId === null ? undefined : ALL_ACTIVITIES.find((a) => a.kind === 'melody' && a.id === baseId);
+  const run = base && melodyById(id);
+  return base && run ? { ...base, id, title: run.title } : undefined;
 }
