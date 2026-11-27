@@ -77,7 +77,6 @@ export const staff: LocaleShape<typeof en> = {
   transition: {
     title: 'Тепер ваша черга!',
     firstNote: 'Ось ваша перша нота — почніть із неї.',
-    onYourOwn: 'Заспівайте мелодію самостійно.',
     singAlong: 'Співайте разом із мелодією.',
   },
   summary: {

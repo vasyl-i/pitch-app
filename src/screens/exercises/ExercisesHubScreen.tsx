@@ -160,7 +160,7 @@ export function ExercisesHubScreen({ navigation }: ExercisesScreenProps<'Exercis
       <View style={styles.header}>
         {!isPremium && <LibraryPremiumBanner onPress={openPaywall} />}
         <TabTitleRow>
-          <AppText variant="headline">{t('nav.exercises')}</AppText>
+          <AppText variant="title">{t('nav.exercises')}</AppText>
         </TabTitleRow>
         <AppText variant="body" style={styles.subtitle}>
           {t('exercises.subtitle')}

@@ -84,7 +84,6 @@ export const staff = {
   transition: {
     title: 'Now it’s your turn!',
     firstNote: 'Here’s your first note — start from it.',
-    onYourOwn: 'Sing the melody on your own.',
     singAlong: 'Sing along with the melody.',
   },
   summary: {

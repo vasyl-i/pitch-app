@@ -564,11 +564,6 @@ export function isSong(e: Pick<Exercise, 'category'>): boolean {
   return e.category === 'melody';
 }
 
-/** Sung with the melody sounding, after hearing it (or a section of it): songs and range runs. */
-export function singsAlong(e: Pick<Exercise, 'category' | 'demoNoteCount'>): boolean {
-  return isSong(e) || e.demoNoteCount !== undefined;
-}
-
 /** the sound a note is sung on when the exercise names none: a neutral "la" */
 const DEFAULT_SYLLABLE = 'La';
 

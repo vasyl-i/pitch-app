@@ -19,6 +19,12 @@ function activeFinale(): LessonFinale | undefined {
 }
 
 /**
+ * The singer has gone past the headphones prompt since the app started: it
+ * asks once per app session, not before every exercise of a daily plan.
+ */
+let headphonesPromptSeen = false;
+
+/**
  * Where the screen is: the info screen, asking the device about headphones,
  * asking the singer to put them on, or the exercise itself.
  */
@@ -45,6 +51,10 @@ export function StaffPracticeScreen({ navigation, route }: RootScreenProps<'Melo
   const [step, setStep] = useState<Step>(hasIntro ? 'intro' : start);
   useEffect(() => {
     if (step !== 'checking') return;
+    if (headphonesPromptSeen) {
+      setStep('run');
+      return;
+    }
     let left = false;
     void headphonesConnected().then((connected) => {
       if (!left) setStep(connected ? 'run' : 'headphones');
@@ -60,7 +70,15 @@ export function StaffPracticeScreen({ navigation, route }: RootScreenProps<'Melo
   if (step === 'checking' && !hasIntro) return <Screen />;
 
   if (step === 'headphones') {
-    return <HeadphonesScreen onBack={hasIntro ? () => setStep('intro') : navigation.goBack} onContinue={() => setStep('run')} />;
+    return (
+      <HeadphonesScreen
+        onBack={hasIntro ? () => setStep('intro') : navigation.goBack}
+        onContinue={() => {
+          headphonesPromptSeen = true;
+          setStep('run');
+        }}
+      />
+    );
   }
 
   if (step !== 'run') {

@@ -19,6 +19,6 @@ test('a range run hears its first key, then sings along', () => {
   assert.deepEqual(runMode(buildRangeRun(scale), true), { singAlongOnly: true, listenFirst: true });
 });
 
-test('a scale is heard, then sung unaided', () => {
-  assert.deepEqual(runMode(scale, false), { singAlongOnly: false, listenFirst: true });
+test('a scale is heard, then sung along with', () => {
+  assert.deepEqual(runMode(scale, false), { singAlongOnly: true, listenFirst: true });
 });

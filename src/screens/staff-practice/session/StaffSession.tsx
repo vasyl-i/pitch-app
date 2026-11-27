@@ -32,7 +32,7 @@ import { advanceAfterStep } from '../../session/lessonFlow';
 import { firstDayResult, onLastFirstDayStep } from '../../session/firstDay';
 
 
-/** one run of one key: preview, sing-along, solo, and its result */
+/** one run of one key: preview, sing-along, and its result */
 export function StaffSession(p: StaffSessionProps) {
   const { t } = useTranslation();
   const { keyLabel, headerLine, roundLabel } = useRunContext(p);
@@ -145,7 +145,7 @@ export function StaffSession(p: StaffSessionProps) {
         <Overlay>
           <StageTransition
             title={t('staff.transition.title')}
-            body={t(cuesStartingNote(p.exercise) ? 'staff.transition.firstNote' : mode.singAlongOnly ? 'staff.transition.singAlong' : 'staff.transition.onYourOwn')}
+            body={t(cuesStartingNote(p.exercise) ? 'staff.transition.firstNote' : 'staff.transition.singAlong')}
           />
         </Overlay>
       )}

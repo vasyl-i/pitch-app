@@ -77,7 +77,6 @@ export const staff: PtLocaleShape<typeof en> = {
   transition: {
     title: 'Agora é a sua vez!',
     firstNote: 'Esta é a sua primeira nota — comece por ela.',
-    onYourOwn: 'Cante a melodia sozinho.',
     singAlong: 'Cante com a melodia.',
   },
   summary: {

@@ -6,12 +6,12 @@ import { FloatingTabBar } from './FloatingTabBar';
 import { TabBlurTarget, TabBlurTargetsProvider } from './tabBlurTargets';
 import { AccountNavigator, ExercisesNavigator, HomeNavigator, ProgressNavigator } from './stacks';
 import type { MainTabParamList } from './types';
+import { ExercisesIcon } from '../../../assets/svg';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TAB_ICONS = {
   home: require('../../../assets/bottom-bar/home.png'),
-  exercises: require('../../../assets/bottom-bar/ear.png'),
   progress: require('../../../assets/bottom-bar/Chart.png'),
   account: require('../../../assets/bottom-bar/gear.png'),
 };
@@ -20,6 +20,9 @@ const TAB_ICONS = {
 const tabIcon =
   (source: ImageSourcePropType) =>
   ({ color, size }: { color: string; size: number }) => <Image source={source} style={[styles.icon, { width: size, height: size, tintColor: color }]} />;
+
+/** the Exercises tab's icon: a vector drawn on the same 24-unit grid as the images, stroked in the bar's tint */
+const exercisesIcon = ({ color, size }: { color: string; size: number }) => <ExercisesIcon width={size} height={size} color={color} />;
 
 const SCREEN_OPTIONS = {
   headerShown: false,
@@ -43,7 +46,7 @@ export function MainTabs() {
         screenOptions={SCREEN_OPTIONS}
       >
         <Tab.Screen name="HomeTab" component={HomeNavigator} options={{ title: t('nav.home'), tabBarIcon: tabIcon(TAB_ICONS.home) }} />
-        <Tab.Screen name="ExercisesTab" component={ExercisesNavigator} options={{ title: t('nav.exercises'), tabBarIcon: tabIcon(TAB_ICONS.exercises) }} />
+        <Tab.Screen name="ExercisesTab" component={ExercisesNavigator} options={{ title: t('nav.exercises'), tabBarIcon: exercisesIcon }} />
         <Tab.Screen name="ProgressTab" component={ProgressNavigator} options={{ title: t('nav.progress'), tabBarIcon: tabIcon(TAB_ICONS.progress) }} />
         <Tab.Screen name="AccountTab" component={AccountNavigator} options={{ title: t('nav.account'), tabBarIcon: tabIcon(TAB_ICONS.account) }} />
       </Tab.Navigator>

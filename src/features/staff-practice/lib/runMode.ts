@@ -1,4 +1,4 @@
-import { singsAlong, type Exercise } from '@/entities/exercise';
+import type { Exercise } from '@/entities/exercise';
 
 export interface RunMode {
   /** sung once, with the melody sounding; no unaided pass */
@@ -8,13 +8,14 @@ export interface RunMode {
 }
 
 /**
- * Which stages a run has. A song or a range run is heard, then sung along
- * with; anything else is heard, then sung unaided. A whole song is too long to
- * hear through first, so it is only sung along with.
+ * Which stages a run has. Every piano-roll run is heard, then sung along
+ * with: the melody keeps sounding while the singer sings, so a beginner is
+ * never left without the line. A whole song is too long to hear through
+ * first, so it is only sung along with.
  */
-export function runMode(exercise: Pick<Exercise, 'category' | 'demoNoteCount'>, whole: boolean): RunMode {
+export function runMode(exercise: Pick<Exercise, 'demoNoteCount'>, whole: boolean): RunMode {
   return {
-    singAlongOnly: whole || singsAlong(exercise),
+    singAlongOnly: true,
     listenFirst: !whole || exercise.demoNoteCount !== undefined,
   };
 }
