@@ -48,6 +48,7 @@ export const staff: LocaleShape<typeof en> = {
     tagline: 'Треную голос, одну ноту за раз',
   },
   settings: 'Налаштування',
+  liveAccuracy: '{{value}}%',
   restart: 'Спочатку',
   skipPreview: 'Пропустити',
   previewNote: 'Приклад',

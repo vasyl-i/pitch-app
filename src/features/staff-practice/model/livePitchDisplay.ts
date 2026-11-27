@@ -24,6 +24,12 @@ export const shownNote = makeMutable(-1);
 export const shownNoteText = makeMutable('—');
 /** signed deviation from the target, e.g. '+12¢'; '' without a target */
 export const centsText = makeMutable('');
+/**
+ * How close the note being sung is to the target, 0-100: 100 minus the cents
+ * off, so ±50¢ (halfway to the next note) reads 50 and a whole semitone 0.
+ * NaN without a target or while silent.
+ */
+export const liveAccuracy = makeMutable(NaN);
 /** the deviation's colour: green close to the note, blue otherwise (see guideColorForCents) */
 export const centsColor = makeMutable(guideColorForCents(null));
 /** a nudge under the live dot ("Go a bit higher"); '' when close, silent or without a target */
@@ -94,6 +100,7 @@ export function publishLivePitch(midi: number | null, cents: number | null) {
   put(shownNote, note ?? -1);
   put(shownNoteText, note === null ? '—' : noteName(note));
   put(centsText, cents === null ? '' : `${cents > 0 ? '+' : ''}${Math.round(cents)}¢`);
+  put(liveAccuracy, cents === null ? NaN : Math.max(0, 100 - Math.round(Math.abs(cents))));
   put(centsColor, guideColorForCents(cents));
   tip = nextTip(cents);
   put(tipText, tip === 'higher' ? t('staff.tip.higher') : tip === 'lower' ? t('staff.tip.lower') : '');

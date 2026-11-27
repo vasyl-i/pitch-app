@@ -15,19 +15,13 @@ export const auth = {
     emailNotConfirmed: "Please confirm your email first — check your inbox for the link.",
   },
   signIn: {
-    title: "Let's get started!",
-    subtitle: 'Save your progress, continue\nwhere you finished.',
+    title: 'Create account',
+    subtitle: 'Save your progress, continue where you finished.',
     failed: 'Sign in failed',
     signingIn: 'Signing in...',
     apple: 'Continue with Apple',
     google: 'Continue with Google',
     email: 'Continue with email',
-    tryFirst: 'Want to try first? ',
-    withoutAccount: 'Proceed without account',
-  },
-  guest: {
-    title: 'Continue without account?',
-    message: "Your practice progress won't be saved and you won't be able to access Premium features. You can always sign in later from Settings.",
   },
   emailEntry: {
     title: "What's your email?",

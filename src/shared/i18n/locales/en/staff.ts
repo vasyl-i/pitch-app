@@ -51,6 +51,8 @@ export const staff = {
   },
   /** the gear in the header and the sheet it opens */
   settings: 'Settings',
+  /** right of the progress bar: how close the note being sung is, 100% on pitch */
+  liveAccuracy: '{{value}}%',
   restart: 'Restart',
   skipPreview: 'Skip',
   /** on the piano roll: a greyed-out note only to listen to, before the next key */

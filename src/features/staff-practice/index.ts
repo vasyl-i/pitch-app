@@ -19,6 +19,7 @@ export {
 } from './model/speedStore';
 export type { ScaleDirection, SpeedLevel } from './model/speedStore';
 export { LiveReadout } from './ui/LiveReadout';
+export { LiveAccuracy } from './ui/LiveAccuracy';
 export { PianoKeyboard } from './ui/PianoKeyboard';
 export { PracticeCanvas, sungWell } from './ui/PracticeCanvas';
 export { MicGlow } from './ui/MicGlow';

@@ -48,6 +48,7 @@ export const staff: PtLocaleShape<typeof en> = {
     tagline: 'Treino a minha voz, uma nota de cada vez',
   },
   settings: 'Definições',
+  liveAccuracy: '{{value}}%',
   restart: 'Reiniciar',
   skipPreview: 'Saltar',
   previewNote: 'Exemplo',

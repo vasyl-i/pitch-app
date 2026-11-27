@@ -27,10 +27,10 @@ export function DaySummary({ day, flat = false }: { day: DayNumbers; flat?: bool
   return (
     <View style={styles.summary}>
       <Image source={require('../../../../assets/practice-complete.png')} />
-      <AppText variant="score" center gradient={flat ? false : undefined}>
+      <AppText variant="headline" center gradient={flat ? false : undefined} style={{ marginTop: spacing.sm }}>
         {t('session.complete.title')}
       </AppText>
-      <AppText variant="heading" weight="regular" center gradient={!flat} style={[styles.subtitle, flat && styles.flatSubtitle]}>
+      <AppText variant="label" weight="regular" center gradient={!flat} style={[styles.subtitle, flat && styles.flatSubtitle]}>
         {t('session.complete.subtitle', { count: day.steps })}
       </AppText>
       <View style={styles.tiles}>
@@ -44,7 +44,7 @@ export function DaySummary({ day, flat = false }: { day: DayNumbers; flat?: bool
 
 const styles = StyleSheet.create({
   summary: { width: '100%', alignItems: 'center' },
-  subtitle: { marginTop: spacing.lg, paddingHorizontal: COMPACT_SCREEN ? 0 : spacing.xl },
+  subtitle: { marginTop: spacing.sm, paddingHorizontal: COMPACT_SCREEN ? 0 : spacing.xl },
   flatSubtitle: { paddingHorizontal: spacing.sm },
   tiles: { flexDirection: 'row', alignSelf: 'stretch', gap: 10, marginTop: spacing.xl },
   flatTile: { paddingHorizontal: 14 },

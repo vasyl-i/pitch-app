@@ -18,19 +18,13 @@ export const auth: PtLocaleShape<typeof en> = {
     emailNotConfirmed: 'Confirme primeiro o seu e-mail — verifique a caixa de entrada.',
   },
   signIn: {
-    title: 'Vamos começar!',
-    subtitle: 'Guarde o seu progresso e continue\nonde ficou.',
+    title: 'Criar conta',
+    subtitle: 'Guarde o seu progresso e continue onde ficou.',
     failed: 'Falha ao iniciar sessão',
     signingIn: 'A iniciar sessão...',
     apple: 'Continuar com a Apple',
     google: 'Continuar com a Google',
     email: 'Continuar com e-mail',
-    tryFirst: 'Quer experimentar primeiro? ',
-    withoutAccount: 'Continuar sem conta',
-  },
-  guest: {
-    title: 'Continuar sem conta?',
-    message: 'O seu progresso não será guardado e não terá acesso às funcionalidades Premium. Pode sempre iniciar sessão mais tarde nas Definições.',
   },
   emailEntry: {
     title: 'Qual é o seu e-mail?',

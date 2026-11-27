@@ -69,13 +69,22 @@ interface TargetSpec {
   androidPackage: string;
   /** Stories need the app's Meta app ID (`extra.metaAppId` in app.json) */
   needsMetaAppId: boolean;
+  /**
+   * iOS can hand the image straight to the app. Only Stories can: Telegram's
+   * URL scheme carries text alone (react-native-share pastes the image's
+   * base64 into `tg://msg_url?url=`, and Telegram opens with nothing to
+   * send), and WhatsApp's route is an "Open in" menu that never settles
+   * without a message. iOS lets no app pick another's chat for an image, so
+   * those go through the system share sheet, with the image already in it.
+   */
+  iosDirect: boolean;
 }
 
 const TARGETS: Record<ShareTarget, TargetSpec> = {
-  instagramStories: { scheme: 'instagram-stories://', androidPackage: 'com.instagram.android', needsMetaAppId: true },
-  facebookStories: { scheme: 'facebook-stories://', androidPackage: 'com.facebook.katana', needsMetaAppId: true },
-  whatsapp: { scheme: 'whatsapp://', androidPackage: 'com.whatsapp', needsMetaAppId: false },
-  telegram: { scheme: 'tg://', androidPackage: 'org.telegram.messenger', needsMetaAppId: false },
+  instagramStories: { scheme: 'instagram-stories://', androidPackage: 'com.instagram.android', needsMetaAppId: true, iosDirect: true },
+  facebookStories: { scheme: 'facebook-stories://', androidPackage: 'com.facebook.katana', needsMetaAppId: true, iosDirect: true },
+  whatsapp: { scheme: 'whatsapp://', androidPackage: 'com.whatsapp', needsMetaAppId: false, iosDirect: false },
+  telegram: { scheme: 'tg://', androidPackage: 'org.telegram.messenger', needsMetaAppId: false, iosDirect: false },
 };
 
 /** the order the targets are offered in */
@@ -111,7 +120,10 @@ export async function availableShareTargets(): Promise<ShareTarget[]> {
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'failed';
 
-/** Snapshot `viewRef` and hand it straight to `target`. */
+/**
+ * Snapshot `viewRef` and hand it straight to `target` — on iOS, for an app
+ * that can't take it directly, through the share sheet (see `iosDirect`).
+ */
 export async function shareViewTo(target: ShareTarget, viewRef: RefObject<View | null>, fileName: string): Promise<ShareOutcome> {
   const lib = nativeShare();
   if (!lib) return 'failed';
@@ -119,6 +131,10 @@ export async function shareViewTo(target: ShareTarget, viewRef: RefObject<View |
   try {
     const shot = await snapshot(viewRef, fileName);
     if (!shot) return 'failed';
+    if (Platform.OS === 'ios' && !TARGETS[target].iosDirect) {
+      await Sharing.shareAsync(shot.uri, { mimeType: 'image/png', UTI: 'public.png' });
+      return 'shared';
+    }
     const dataUri = `data:image/png;base64,${shot.base64}`;
     switch (target) {
       case 'instagramStories':

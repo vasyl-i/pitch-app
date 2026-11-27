@@ -1,14 +1,16 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import type { Exercise } from '@/entities/exercise';
-import { MetronomeButton, speedBpm, useSpeedStore, type RunMode } from '@/features/staff-practice';
+import { LiveAccuracy, MetronomeButton, speedBpm, useSpeedStore, type RunMode } from '@/features/staff-practice';
 import { AppText, BackButton, ProgressBar } from '@/shared/ui';
 import { palette, spacing } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import { useRunProgress } from './useRunProgress';
 
-/** back, the exercise and where this run sits (step, key, round, tempo), the settings gear and the metronome switch */
-export function SessionHeader({ title, context, bpm, rate, exercise, mode, onBack, onSettings }: {
+/** the same gear as the Account tab's icon */
+const GEAR = require('../../../../assets/bottom-bar/gear.png');
+
+/** back, the exercise and where this run sits (step, key, round, tempo), the settings gear, the metronome switch, and under them the run's progress with the live accuracy */
+export function SessionHeader({ title, context, bpm, rate, exercise, mode, premium, onBack, onSettings }: {
   title: string;
   /** what the progress bar runs over */
   exercise: Exercise;
@@ -17,6 +19,8 @@ export function SessionHeader({ title, context, bpm, rate, exercise, mode, onBac
   context: string;
   bpm: number;
   rate: number;
+  /** Premium also shows the cents off beside the accuracy */
+  premium: boolean;
   onBack: () => void;
   onSettings: () => void;
 }) {
@@ -39,13 +43,16 @@ export function SessionHeader({ title, context, bpm, rate, exercise, mode, onBac
         onPress={onSettings}
         style={({ pressed }) => [styles.gear, pressed && styles.pressed]}
       >
-        <MaterialCommunityIcons name="cog-outline" size={22} color={palette.textSecondary} />
+        <Image source={GEAR} style={styles.gearIcon} />
       </Pressable>
       {/* always shown; on a phone without a haptic engine (and the simulator) it switches on but stays still */}
       <MetronomeButton on={metronome} onToggle={() => useSpeedStore.getState().setMetronome(!metronome)} />
     </View>
     <View style={styles.progress}>
-      <RunProgressBar exercise={exercise} mode={mode} />
+      <View style={styles.bar}>
+        <RunProgressBar exercise={exercise} mode={mode} />
+      </View>
+      <LiveAccuracy showCents={premium} />
     </View>
     </View>
   );
@@ -61,6 +68,8 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   // a bare icon, but the same 48pt touch target as the buttons beside it
   gear: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  gearIcon: { width: 22, height: 22, resizeMode: 'contain', tintColor: palette.textSecondary },
   pressed: { opacity: 0.7 },
-  progress: { marginTop: spacing.md },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md },
+  bar: { flex: 1 },
 });

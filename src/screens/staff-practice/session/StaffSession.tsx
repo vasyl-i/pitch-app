@@ -85,6 +85,7 @@ export function StaffSession(p: StaffSessionProps) {
           rate={p.rate}
           exercise={p.exercise}
           mode={mode}
+          premium={p.premium}
           onBack={p.navigation.goBack}
           onSettings={() => setSettingsOpen(true)}
         />

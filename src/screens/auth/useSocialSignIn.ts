@@ -15,11 +15,10 @@ if (Platform.OS === 'ios') {
   });
 }
 
-/** Apple / Google sign-in with tracking and error alerts, and the guest path (after a warning) */
+/** Apple / Google sign-in with tracking and error alerts */
 export function useSocialSignIn() {
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
   const signInWithApple = useAuthStore((s) => s.signInWithApple);
-  const continueAsGuest = useAuthStore((s) => s.continueAsGuest);
   const [loading, setLoading] = useState(false);
 
   const signIn = async (provider: 'google' | 'apple') => {
@@ -36,11 +35,5 @@ export function useSocialSignIn() {
     }
   };
 
-  const guest = () =>
-    Alert.alert(t('auth.guest.title'), t('auth.guest.message'), [
-      { text: t('common.goBack'), style: 'cancel' },
-      { text: t('common.continue'), onPress: continueAsGuest },
-    ]);
-
-  return { appleAvailable, loading, signIn, guest };
+  return { appleAvailable, loading, signIn };
 }
