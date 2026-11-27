@@ -18,7 +18,9 @@ const secureStoreAdapter = {
       localStorage.setItem(key, value);
       return;
     }
-    return SecureStore.setItemAsync(key, value);
+    // readable after the first unlock since boot, so a launch while the phone
+    // is locked (prewarm, background wake) still finds the session
+    return SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK });
   },
   removeItem: (key: string) => {
     if (Platform.OS === 'web') {

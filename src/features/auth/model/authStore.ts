@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 import type { Session, User } from '@supabase/supabase-js';
 import * as Crypto from 'expo-crypto';
@@ -16,6 +16,11 @@ import { prepareSyncGate } from './syncService';
 import { unregisterPushToken } from '@/shared/lib/notifications';
 import { logOutRevenueCat } from '@/features/subscription';
 import { MissingTokenError } from '../lib/authErrors';
+
+/** set on first launch; MMKV survives app updates but not a reinstall */
+const INSTALL_MARKER_KEY = 'auth-install-marker';
+/** whether the user chose to continue without an account, kept across launches */
+const GUEST_KEY = 'auth-guest';
 
 /** the session Supabase persisted (key shape `sb-<ref>-auth-token`), read without any network */
 async function readStoredSession(): Promise<Session | null> {
@@ -86,12 +91,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   clearPendingPasswordReset: () => set({ pendingPasswordReset: false }),
 
   initialize: () => {
-    // Detect fresh install: MMKV is cleared on uninstall but iOS Keychain
-    // (used by expo-secure-store for Supabase sessions) persists. If no
-    // profile data exists in MMKV but a Keychain session is found, sign out
-    // to clear the stale session so the user sees the sign-in screen.
-    const stored = mmkv.getString('pitch-coach-profile');
-    const hasProfile = !!stored && (stored.includes('"hasOnboarded":true') || stored.includes('"onboardingStep":"complete"') || stored.includes('"onboardingStep":"range-complete"') || stored.includes('"onboardingStep":"goals-complete"') || stored.includes('"onboardingStep":"reminder-complete"'));
+    // Detect a fresh install: MMKV is wiped on uninstall but the iOS Keychain
+    // (where expo-secure-store keeps the Supabase session) survives it, so a
+    // reinstall would come back signed in to a blank app. An app *update*
+    // keeps MMKV, so the install marker (or, for installs from before the
+    // marker existed, the profile store's key) tells the two apart. This must
+    // not look at onboarding progress: a user who signed in but hasn't
+    // finished onboarding is still a real session and must stay signed in.
+    const freshInstall = !mmkv.contains(INSTALL_MARKER_KEY) && !mmkv.contains('pitch-coach-profile');
+    mmkv.set(INSTALL_MARKER_KEY, true);
+    const guest = mmkv.getBoolean(GUEST_KEY) ?? false;
 
     // Track whether we cleared a stale session so the auth listener doesn't
     // immediately restore it from the SIGNED_OUT event's null → SIGNED_IN echo.
@@ -108,19 +117,31 @@ export const useAuthStore = create<AuthState>((set) => ({
       // blank screen. Supabase's own auto-refresh renews the token in the
       // background, and `onAuthStateChange` reports it if it is rejected.
       const session = await readStoredSession();
-      if (session && !hasProfile) {
-        // Stale Keychain session from a previous install — clear it
+      if (session && freshInstall) {
+        // Stale Keychain session from a previous install — clear it on this
+        // device only; a global sign-out would end the user's other devices too
         clearedStale = true;
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
         hydrated = true;
-        set({ session: null, user: null, loading: false });
+        set({ session: null, user: null, guest: false, loading: false });
         return;
       }
       hydrated = true;
       // Returning user with MMKV data — no need to gate on server pull.
       // The gate is only needed for fresh sign-ins (MMKV cleared by signOut).
-      set({ session, user: session?.user ?? null, loading: false });
+      set({ session, user: session?.user ?? null, guest, loading: false });
     };
+
+    // iOS can launch (prewarm) the app before the phone has been unlocked, when
+    // the Keychain can't be read yet, so the session reads as missing. When the
+    // app comes to the foreground still showing sign-in, read it again.
+    const appStateSub = AppState.addEventListener('change', async (state) => {
+      if (state !== 'active' || !hydrated || clearedStale) return;
+      const current = useAuthStore.getState();
+      if (current.session || current.guest) return;
+      const session = await readStoredSession();
+      if (session && !useAuthStore.getState().session) set({ session, user: session.user, loading: false });
+    });
 
     hydrate();
 
@@ -143,7 +164,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ session, user: session?.user ?? null, loading: false });
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      appStateSub.remove();
+    };
   },
 
   signInWithGoogle: async () => {
@@ -275,6 +299,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   continueAsGuest: () => {
+    mmkv.set(GUEST_KEY, true);
     set({ guest: true, loading: false });
   },
 
@@ -290,6 +315,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       // Google sign-out failure is non-critical
     }
     clearUserStores();
+    mmkv.remove(GUEST_KEY);
     set({ session: null, user: null, guest: false });
   },
 
@@ -307,6 +333,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       // non-critical
     }
     clearUserStores();
+    mmkv.remove(GUEST_KEY);
     set({ session: null, user: null, guest: false });
   },
 }));
