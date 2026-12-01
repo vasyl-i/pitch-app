@@ -9,7 +9,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-const AnimatedG = Animated.createAnimatedComponent(G);
+import { AnimatedG } from './AnimatedG';
 
 /**
  * Animated microphone illustration for the "checking" calibration state.

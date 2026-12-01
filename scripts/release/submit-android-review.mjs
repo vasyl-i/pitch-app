@@ -6,6 +6,10 @@
  *   npm run submit:android -- --aab app.aab --dry-run       # read-only: checks access, shows the plan
  *   npm run submit:android -- --aab app.aab --yes           # no confirmation prompt
  *   npm run submit:android -- --check                       # only check the version isn't released yet
+ *   npm run submit:android -- --status                      # read-only: list every track's releases
+ *   npm run submit:android -- --promote 36                  # send an already-uploaded version code
+ *                                                           # (e.g. from the internal track) to review,
+ *                                                           # replacing this version's production release
  *   npm run submit:android -- --aab app.aab --rollout 0.2   # staged rollout to 20% after approval
  *
  * What it does, for the version in app.json:
@@ -34,8 +38,13 @@ const AAB = argValue(argv, '--aab');
 const ROLLOUT = argValue(argv, '--rollout');
 /** only check that this version isn't on the production track yet (used by `npm run ship`) */
 const CHECK = argv.includes('--check');
+/** read-only: print every track's releases and exit */
+const STATUS = argv.includes('--status');
+/** version code already on Play (e.g. internal track) to send to production review without uploading */
+const PROMOTE = argValue(argv, '--promote');
+if (PROMOTE !== undefined && !/^\d+$/.test(PROMOTE)) fail('--promote takes a version code, e.g. --promote 36');
 
-if (!AAB && !CHECK) fail('Pass the bundle to upload: --aab path/to/app.aab');
+if (!AAB && !CHECK && !STATUS && !PROMOTE) fail('Pass the bundle to upload: --aab path/to/app.aab');
 let aabSize;
 if (AAB) {
   try {
@@ -147,13 +156,24 @@ async function main() {
   const discard = () => api('DELETE', editUrl).catch(() => {});
 
   try {
+    if (STATUS) {
+      const { tracks = [] } = await api('GET', `${editUrl}/tracks`);
+      for (const t of tracks) {
+        for (const r of t.releases ?? []) {
+          console.log(`  ${t.track.padEnd(12)} ${String(r.name).padEnd(8)} codes ${r.versionCodes?.join(',') ?? '-'}  ${r.status}${r.userFraction ? ` ${r.userFraction}` : ''}`);
+        }
+      }
+      await discard();
+      return;
+    }
     const { listings = [] } = await api('GET', `${editUrl}/listings`);
     const listingLocales = listings.map((l) => l.language);
     const usable = Object.keys(notes).filter((l) => listingLocales.includes(l));
     const missing = Object.keys(notes).filter((l) => !listingLocales.includes(l));
     const production = await api('GET', `${editUrl}/tracks/production`);
     const current = production.releases?.find((r) => r.status !== 'draft');
-    if (production.releases?.some((r) => r.name === version && r.status !== 'draft')) {
+    // --promote replaces a same-version release on purpose (a fixed build of the same version)
+    if (!PROMOTE && production.releases?.some((r) => r.name === version && r.status !== 'draft')) {
       throw new Error(`${version} is already on the production track. Bump "version" in app.json.`);
     }
     if (CHECK) {
@@ -162,8 +182,10 @@ async function main() {
       return;
     }
 
-    console.log(`  bundle:         ${AAB} (${(aabSize / 1024 / 1024).toFixed(1)} MB)`);
-    console.log(`  release:        ${version} → production`);
+    const releaseName = PROMOTE ? `${version} (${PROMOTE})` : version;
+    if (PROMOTE) console.log(`  bundle:         version code ${PROMOTE}, already on Play (no upload)`);
+    else console.log(`  bundle:         ${AAB} (${(aabSize / 1024 / 1024).toFixed(1)} MB)`);
+    console.log(`  release:        ${releaseName} → production`);
     console.log(`  currently live: ${current ? `${current.name} (${current.versionCodes?.join(', ')}, ${current.status})` : 'nothing'}`);
     console.log(`  release notes:  ${usable.join(', ')}`);
     if (missing.length) console.log(`  ⚠ not on the store listing, skipped: ${missing.join(', ')}`);
@@ -177,16 +199,21 @@ async function main() {
     }
     if (!YES) await confirm('Upload and send to Google Play review?');
 
-    console.log('  uploading bundle…');
-    const bundle = await uploadBundle(edit.id);
-    console.log(`✔ uploaded version code ${bundle.versionCode}`);
+    let bundle;
+    if (PROMOTE) {
+      bundle = { versionCode: Number(PROMOTE) };
+    } else {
+      console.log('  uploading bundle…');
+      bundle = await uploadBundle(edit.id);
+      console.log(`✔ uploaded version code ${bundle.versionCode}`);
+    }
 
     await api('PUT', `${editUrl}/tracks/production`, {
       body: {
         track: 'production',
         releases: [
           {
-            name: version,
+            name: releaseName,
             versionCodes: [String(bundle.versionCode)],
             status: userFraction ? 'inProgress' : 'completed',
             ...(userFraction ? { userFraction } : {}),
@@ -198,7 +225,7 @@ async function main() {
     console.log('✔ production release created');
 
     await api('POST', `${editUrl}:commit`);
-    console.log(`\n✔ ${version} (${bundle.versionCode}) sent to Google Play review.`);
+    console.log(`\n✔ ${PROMOTE ? releaseName : `${version} (${bundle.versionCode})`} sent to Google Play review.`);
   } catch (err) {
     await discard();
     throw err;

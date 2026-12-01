@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import Svg, { Circle, Path, G } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -8,7 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-const AnimatedG = Animated.createAnimatedComponent(G);
+import { AnimatedG } from './AnimatedG';
 
 // Clock hand pivot point (center of the clock face)
 const CX = 59;

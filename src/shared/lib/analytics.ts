@@ -17,6 +17,29 @@ import { setMonetizationSink } from '@/features/subscription/lib/analytics';
 
 const API_KEY = '18679ad187e9ca5839b5934eea0b5feb';
 
+/**
+ * Session replay is an enrichment step that every event passes through. If its
+ * native side fails (it did on Android release builds, where R8 renamed its
+ * classes), the event must still go out, just without replay properties.
+ */
+class SafeSessionReplayPlugin extends SessionReplayPlugin {
+  async setup(...args: Parameters<SessionReplayPlugin['setup']>) {
+    try {
+      await super.setup(...args);
+    } catch {
+      // replay unavailable — events still flow through execute()
+    }
+  }
+
+  async execute(event: Parameters<SessionReplayPlugin['execute']>[0]) {
+    try {
+      return await super.execute(event);
+    } catch {
+      return event;
+    }
+  }
+}
+
 let initialised = false;
 let sessionStartMs = 0;
 
@@ -43,7 +66,7 @@ export function initAnalytics(): void {
       },
     });
 
-    const sessionReplay = new SessionReplayPlugin({
+    const sessionReplay = new SafeSessionReplayPlugin({
       sampleRate: 0.1,
       privacyConfig: {
         maskLevel: 'medium',

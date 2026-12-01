@@ -10,7 +10,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-const AnimatedG = Animated.createAnimatedComponent(G);
+import { AnimatedG } from './AnimatedG';
 
 // Eye centers
 const LEFT_EYE_CX = 44.84;

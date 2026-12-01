@@ -7,6 +7,41 @@ Store locales: `en-US` (App Store `en-US`), `uk`, `pt-PT`.
 
 Song titles stay in English in every locale (same rule as in the app).
 
+## 1.5.3
+
+### en-US
+
+What's new in 1.5.3
+
+• Daily practice built for your level.
+• Songs now play along while you sing, with a headphones reminder.
+• New "sss" breath exercise.
+• Better lip trill detection and a smoother pitch line.
+• Redesigned exercise library: add exercises to today's practice.
+• Today's results: pitch, perfect notes and rhythm, ready for Instagram Stories.
+
+### uk
+
+Що нового у 1.5.3
+
+• Щоденні заняття, складені під ваш рівень.
+• Пісні тепер звучать, поки ви співаєте, з нагадуванням про навушники.
+• Нова дихальна вправа «ссс».
+• Краще розпізнавання трелі губами і плавніша лінія голосу.
+• Оновлена бібліотека вправ: додавайте вправи до сьогоднішнього заняття.
+• Результати дня: інтонація, ідеальні ноти й ритм — готові для Instagram Stories.
+
+### pt-PT
+
+Novidades na 1.5.3
+
+• Prática diária feita para o seu nível.
+• As canções tocam agora enquanto canta, com um lembrete para usar auscultadores.
+• Novo exercício de respiração "sss".
+• Melhor deteção da vibração de lábios e uma linha de afinação mais suave.
+• Biblioteca de exercícios redesenhada: adicione exercícios à prática de hoje.
+• Resultados do dia: afinação, notas perfeitas e ritmo, prontos para o Instagram Stories.
+
 ## 1.5.2
 
 ### en-US

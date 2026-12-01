@@ -9,7 +9,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 
-const AnimatedG = Animated.createAnimatedComponent(G);
+import { AnimatedG } from './AnimatedG';
 
 const FACE_CX = 50.74;
 const FACE_CY = 48;

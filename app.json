@@ -2,7 +2,7 @@
   "expo": {
     "name": "PitchGym",
     "slug": "pitchgym",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -107,7 +107,7 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "extraProguardRules": "-keep class com.swmansion.audioapi.** { *; }\n-keep class com.shopify.reactnative.skia.** { *; }"
+            "extraProguardRules": "-keep class com.swmansion.audioapi.** { *; }\n-keep class com.shopify.reactnative.skia.** { *; }\n-keep class com.amplitude.** { *; }\n-dontwarn com.amplitude.**"
           }
         }
       ],

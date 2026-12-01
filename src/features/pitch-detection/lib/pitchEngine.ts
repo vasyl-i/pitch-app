@@ -119,7 +119,19 @@ export function createPitchEngine(
 
   async function start() {
     if (status === 'running') return;
+    try {
+      await startInner();
+    } catch (err) {
+      // A start that fails part-way (recorder.start() rejecting, session
+      // activation failing) must not leave a half-built recorder alive: the
+      // broker drops this engine without stopping it, so whatever is left
+      // here would leak and be freed by the GC under a running callback.
+      await stop().catch(() => {});
+      throw err;
+    }
+  }
 
+  async function startInner() {
     const permission = await AudioManager.requestRecordingPermissions();
     if (permission !== 'Granted') throw new MicPermissionError(permission);
 
@@ -178,7 +190,8 @@ export function createPitchEngine(
       const gate = admitted ? options.voiceGate : undefined;
       // handed to C in place — detection and the voice gate in one native
       // call, no copy, no conversion (~85 times a second)
-      const result = processor!.processSamples(
+      if (!processor) return; // a callback that was queued before stop()
+      const result = processor.processSamples(
         chunk,
         sr,
         gate && { gate: gate.gate, nowMs: Date.now(), confirm: gate.confirming() },
@@ -220,16 +233,26 @@ export function createPitchEngine(
   async function stop() {
     for (const sub of subscriptions) sub.remove();
     subscriptions = [];
-    if (recorder) {
-      recorder.clearOnAudioReady();
-      recorder.clearOnError();
-      await recorder.stop();
-      recorder = null;
+    // Detach the references first so a stop that throws still leaves nothing
+    // behind. A recorder dropped without a completed stop() is later freed
+    // by the GC while Android's AudioRecord callback thread may still be
+    // running, which is a native use-after-free (SIGSEGV in libaudioclient).
+    const rec = recorder;
+    recorder = null;
+    if (rec) {
+      rec.clearOnAudioReady();
+      rec.clearOnError();
+      try {
+        await rec.stop();
+      } catch {
+        // already stopped or never started; nothing more to release
+      }
     }
-    if (processor) {
-      processor.destroy();
-      processor = null;
-    }
+    // destroyed only after the recorder has stopped, so no callback can
+    // still be using it
+    const proc = processor;
+    processor = null;
+    proc?.destroy();
     // Only the engine that activated the session may deactivate it, and only
     // once. A stopped engine can be stopped again — the broker pre-empts an
     // incumbent, and that incumbent's owner then releases its own (now stale)
