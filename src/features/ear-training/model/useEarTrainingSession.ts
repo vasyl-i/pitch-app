@@ -53,6 +53,8 @@ const SOUND_AFTER_SCREEN_MS = 250;
 const DEFAULT_RESULT_MS = 1700;
 const COUNTDOWN_STEP_MS = 800;
 const WAIT_STEP_MS = 1000;
+/** step-by-step rounds: once the last note is in, its circle stays up this long before the result */
+const STEPS_DONE_HOLD_MS = 1500;
 
 function friendlyStartupMessage(err: unknown): string {
   if (err instanceof MicPermissionError) {
@@ -82,6 +84,8 @@ export function useEarTrainingSession() {
   const startedAtRef = useRef(Date.now());
   const currentRoundRef = useRef<EarRound | null>(null);
   const listeningRef = useRef(false);
+  /** wall-clock time the current sing window opened */
+  const windowOpenedAtRef = useRef(0);
   const previousPcRef = useRef<number | undefined>(undefined);
 
   const guard = guardRef.current;
@@ -146,11 +150,28 @@ export function useEarTrainingSession() {
     if (!response || response.kind !== 'sing') return;
     if (!throttleRef.current(Date.now())) return;
 
-    // the live readout IS the round evaluation, just run early
+    // the live readout IS the round evaluation, just run early. Step rounds are
+    // evaluated through silence too: a step that times out moves on without a voice.
     const frames = capture.frames;
-    const score = frames.length > 0 ? response.evaluate(frames) : null;
-    micGlowTier.value = centsToGlowTier(score?.signedCents ?? null);
+    const stepped = response.stepPrompts !== undefined;
+    const score = frames.length > 0 || stepped ? response.evaluate(frames, windowElapsedSec()) : null;
+    // step rounds glow by the note being sung now, not the ones already caught
+    micGlowTier.value = centsToGlowTier((score?.step ? score.currentCents : score?.signedCents) ?? null);
     setStore({ live: { note: capture.live.note, score, outcomes: score?.notes ?? (score?.target ? [score.target] : null) } });
+    if (score?.step && score.step.index >= score.step.total) finishSteps(score);
+  };
+
+  const windowElapsedSec = () => (Date.now() - windowOpenedAtRef.current) / 1000;
+
+  /** every step is in: stop listening, leave the circles up a moment, then the result */
+  const finishSteps = (score: RoundScore) => {
+    const gen = freshGeneration(); // drops the window's own close timer
+    listeningRef.current = false;
+    micActive.value = false;
+    micGlowTier.value = 0;
+    capture.end();
+    setStore({ phase: 'evaluating', live: { note: null, score, outcomes: score.notes ?? null } });
+    guard.later(gen, () => showRoundResult(gen, score), STEPS_DONE_HOLD_MS);
   };
 
   async function ensureMic(gen: number) {
@@ -285,6 +306,7 @@ export function useEarTrainingSession() {
       if (!guard.isCurrent(gen)) return;
     }
     capture.begin();
+    windowOpenedAtRef.current = Date.now();
     listeningRef.current = true;
     micActive.value = true;
     hapticMicReady();
@@ -295,7 +317,7 @@ export function useEarTrainingSession() {
         listeningRef.current = false;
         micActive.value = false;
         capture.end();
-        showRoundResult(gen, response.evaluate(capture.frames));
+        showRoundResult(gen, response.evaluate(capture.frames, response.windowMs / 1000));
       },
       response.windowMs
     );
@@ -357,6 +379,7 @@ export function useEarTrainingSession() {
     await playPrompt(gen, round, {
       round: useEarTrainingStore.getState().round + 1,
       instruction: round.instruction,
+      stepPrompts: round.response.kind === 'sing' ? (round.response.stepPrompts ?? null) : null,
       roundResult: null,
       resultLeaving: false,
     }, exited);

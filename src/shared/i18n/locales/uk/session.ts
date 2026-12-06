@@ -8,6 +8,7 @@ export const session: LocaleShape<typeof en> = {
     listen: 'Слухайте...',
     hold: 'Утримайте цю ноту в памʼяті',
     getReady: 'Приготуйтеся співати',
+    allNotesIn: 'Це весь акорд',
     accuracy: 'Точність {{score}}%',
     targetVsResult: 'Цільова нота · {{expected}} · Ваш результат · {{actual}}',
     counter: 'Раунд {{round}} з {{total}}',

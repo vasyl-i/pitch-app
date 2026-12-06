@@ -10,7 +10,7 @@ import { palette, spacing } from '@/shared/theme';
 import { AppText, Button, COMPACT_SCREEN, ProgressBar } from '@/shared/ui';
 import { VoiceWaveform } from '@/shared/ui/VoiceWaveform';
 import { useRoundView } from './useRoundView';
-import { BigCount, MascotPreloader, OutcomeDots, RoundResult, SingBackDisplay } from './RoundVisuals';
+import { BigCount, MascotPreloader, OutcomeDots, RoundResult, SingBackDisplay, StepCircles } from './RoundVisuals';
 
 interface SessionControls {
   hearAgain(): void;
@@ -74,7 +74,13 @@ export function ActiveRound({ session }: { session: SessionControls }) {
           {singing && <SingBackDisplay note={view.live.note} color={view.noteColor ?? palette.textPrimary} score={view.liveScore} />}
           {view.isResult && !view.resultLeaving && <RoundResult result={view.roundResult} instantExit={skipExit} />}
         </View>
-        {view.phase === 'listening' && <OutcomeDots outcomes={view.live.outcomes || []} />}
+        {view.steps ? (
+          (view.phase === 'listening' || view.phase === 'evaluating') && (
+            <StepCircles total={view.steps.total} current={view.steps.current} done={view.steps.done} />
+          )
+        ) : (
+          view.phase === 'listening' && <OutcomeDots outcomes={view.live.outcomes || []} />
+        )}
         {/* right below the note so they read together */}
         {view.needsMic && (
           <View style={[styles.waveform, !showWaveform && styles.hidden]} pointerEvents="none">

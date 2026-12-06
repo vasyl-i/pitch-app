@@ -26,6 +26,8 @@ interface EarTrainingState {
   totalRounds: number;
   /** headline instruction for the current round */
   instruction: string;
+  /** step-by-step rounds: one headline per step, chosen by the live score's `step.index` */
+  stepPrompts: string[] | null;
   /** 3-2-1 value during the countdown phase */
   countdown: number | null;
   /** seconds left on the pitch-memory retention timer */
@@ -58,6 +60,7 @@ const initial = {
   round: 0,
   totalRounds: 0,
   instruction: '',
+  stepPrompts: null,
   countdown: null,
   waitSecondsLeft: null,
   choices: null,

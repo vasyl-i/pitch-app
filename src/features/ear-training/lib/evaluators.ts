@@ -15,7 +15,7 @@
  * where relative motion is meaningful.
  */
 import { centsToNearestOctave, median, PERFECT_CENTS, pitchClassName, SLIGHT_CENTS } from '@/shared/lib/music';
-import { segmentNotes, type SungFrame, type SungNote } from './capture';
+import { segmentNotes, type SungFrame } from './capture';
 import { t } from '@/shared/i18n';
 import { chordDegreeName, noteName, type MelodyNote } from './theory';
 
@@ -71,6 +71,16 @@ export interface RoundScore {
    * Kept apart from `notes` — those mark a round as multi-note for progress.
    */
   target?: NoteOutcome;
+  /**
+   * step-by-step rounds (sing the chord): how many notes are in so far, out of
+   * how many. `index === total` means the round is complete.
+   */
+  step?: { index: number; total: number };
+  /**
+   * step-by-step rounds, while a step is open: signed cents of what is being
+   * sung right now against the note asked for (null when silent). Live colour only.
+   */
+  currentCents?: number | null;
   /** target vs sung, register-aligned, for the melody overlay */
   overlay?: { target: OverlayNote[]; sung: OverlayNote[] };
 }
@@ -180,134 +190,170 @@ export function evaluateSingleTarget(
 }
 
 /* ------------------------------------------------------------------ *
- * Chord tones                                                         *
+ * Chord tones — one note at a time                                    *
  * ------------------------------------------------------------------ */
 
-export type ChordToneOrder = 'any' | 'ascending' | 'requested';
-
-export interface ChordToneTarget {
+export interface ChordStepTarget {
   /** semitones above root, per chord tone (root included) */
   intervals: number[];
   rootMidi: number;
-  order: ChordToneOrder;
-  /** for 'requested': indices into `intervals` in the order asked for */
-  requestedOrder?: number[];
+  /** indices into `intervals`, in the order the singer is asked for them */
+  order: number[];
 }
 
-interface ToneMatch {
-  note: SungNote;
-  cents: number;
+/** a sung note this long on the asked tone (within CLOSE_CENTS) catches it */
+export const STEP_CATCH_SEC = 0.35;
+/** a step with no catch by then is closed with whatever was sung, and the next one starts */
+export const STEP_TIMEOUT_SEC = 4.5;
+/** a new step's leading segment that starts this soon after the catch is the caught note still ringing */
+const CARRY_OVER_SEC = 0.06;
+/** the live colour reads this much of the latest singing */
+const CURRENT_PITCH_SEC = 0.15;
+/** older than this, the singer has stopped: no live colour */
+const CURRENT_STALE_SEC = 0.25;
+
+interface StepResult {
+  status: 'hit' | 'close' | 'wrong' | 'missing';
+  /** signed cents vs the asked tone, for hit/close/wrong */
+  cents: number | null;
+  /** the note that was sung, for hit/close/wrong */
+  sungMidi: number | null;
 }
 
 /**
- * Grade "sing every note in the chord": segment the singing into notes, match
- * each sung note to the closest chord tone, then check coverage, intonation
- * and (per difficulty) order.
+ * Walk the frame log step by step. Each step listens from where the previous
+ * one ended: the first sung note that settles on the asked tone for
+ * STEP_CATCH_SEC catches it; if none does within STEP_TIMEOUT_SEC the step is
+ * closed with the longest note sung in it ('wrong'), or 'missing' if silent.
+ *
+ * Deterministic over (frames, elapsed), so the live readout and the final
+ * verdict agree like every other evaluator.
  */
-export function evaluateChordTones(frames: SungFrame[], target: ChordToneTarget): RoundScore {
-  const expectedPcs = target.intervals.map((i) => (target.rootMidi + i) % 12);
-  const expectedLabels = target.intervals.map(
-    (i) => `${noteName(target.rootMidi + i)} — ${chordDegreeName(i)}`
-  );
-  const expectedNames = target.intervals.map((i) => noteName(target.rootMidi + i));
-  const expectedText = expectedNames.join('  ·  ');
+function walkSteps(frames: SungFrame[], elapsedSec: number, target: ChordStepTarget) {
+  const results: StepResult[] = [];
+  let stepStart = 0;
+  let previousPc: number | null = null;
+  /** live deviation from the open step's tone, if one is open and being sung */
+  let currentCents: number | null = null;
 
-  if (frames.length < MIN_FRAMES) return notHeard(expectedText);
-
-  const sung = segmentNotes(frames);
-  // best sung note per chord tone, plus everything that matched nothing
-  const matches: (ToneMatch | null)[] = expectedPcs.map(() => null);
-  const extras: SungNote[] = [];
-  for (const note of sung) {
-    let bestIdx = -1;
-    let bestCents = Infinity;
-    expectedPcs.forEach((pc, i) => {
-      const cents = centsToNearestOctave(note.midi, pc);
-      if (Math.abs(cents) < Math.abs(bestCents)) {
-        bestCents = cents;
-        bestIdx = i;
-      }
-    });
-    if (bestIdx >= 0 && Math.abs(bestCents) <= CLOSE_CENTS) {
-      const existing = matches[bestIdx];
-      if (!existing || Math.abs(bestCents) < Math.abs(existing.cents)) {
-        if (existing) extras.push(existing.note);
-        matches[bestIdx] = { note, cents: bestCents };
-      }
-      // repeating an already-found tone is harmless, not an "extra"
-    } else {
-      extras.push(note);
+  for (const idx of target.order) {
+    const pc = (target.rootMidi + target.intervals[idx]) % 12;
+    const deadline = stepStart + STEP_TIMEOUT_SEC;
+    const inStep = frames.filter((f) => f.t >= stepStart && f.t < deadline);
+    let segments = segmentNotes(inStep);
+    const first = segments[0];
+    if (
+      first &&
+      previousPc !== null &&
+      first.start - stepStart < CARRY_OVER_SEC &&
+      Math.abs(centsToNearestOctave(first.midi, previousPc)) <= CLOSE_CENTS
+    ) {
+      segments = segments.slice(1);
     }
+
+    // earliest segment on the asked tone held long enough
+    const caught = segments.find(
+      (s) => s.duration >= STEP_CATCH_SEC && Math.abs(centsToNearestOctave(s.midi, pc)) <= CLOSE_CENTS
+    );
+    if (caught) {
+      // graded over the catch window only, so holding on doesn't move a result already shown
+      const held = inStep.filter((f) => f.t >= caught.start && f.t <= caught.start + STEP_CATCH_SEC);
+      const cents = median(held.map((f) => centsToNearestOctave(f.midi, pc)));
+      results.push({
+        status: Math.abs(cents) <= SLIGHT_CENTS ? 'hit' : 'close',
+        cents,
+        sungMidi: median(held.map((f) => f.midi)),
+      });
+      stepStart = caught.start + STEP_CATCH_SEC;
+      previousPc = pc;
+      continue;
+    }
+
+    if (elapsedSec < deadline) {
+      // this step is still open: how far the latest singing is from its tone
+      const lastT = inStep.length ? inStep[inStep.length - 1].t : -Infinity;
+      if (elapsedSec - lastT <= CURRENT_STALE_SEC) {
+        const recent = inStep.filter((f) => f.t >= lastT - CURRENT_PITCH_SEC);
+        currentCents = median(recent.map((f) => centsToNearestOctave(f.midi, pc)));
+      }
+      break;
+    }
+
+    const longest = [...segments].sort((a, b) => b.duration - a.duration)[0];
+    results.push(
+      longest
+        ? { status: 'wrong', cents: centsToNearestOctave(longest.midi, pc), sungMidi: longest.midi }
+        : { status: 'missing', cents: null, sungMidi: null }
+    );
+    stepStart = deadline;
+    previousPc = null;
   }
-
-  const hits = matches.filter((m): m is ToneMatch => m !== null);
-  const coverage = hits.length / expectedPcs.length;
-
-  // order is judged over the tones actually found, in sung order
-  const sungOrder = [...hits].sort((a, b) => a.note.start - b.note.start);
-  let orderOk = true;
-  if (target.order === 'ascending') {
-    orderOk = sungOrder.every((m, i) => i === 0 || m.note.midi > sungOrder[i - 1].note.midi - 0.5);
-  } else if (target.order === 'requested' && target.requestedOrder) {
-    const wantPcs = target.requestedOrder.map((i) => expectedPcs[i]);
-    const gotPcs = sungOrder.map((m) => expectedPcs[matches.indexOf(m)]);
-    orderOk = gotPcs.every((pc, i) => pc === wantPcs[i]);
-  }
-
-  const intonation = hits.length ? hits.reduce((a, m) => a + centsScore(Math.abs(m.cents)), 0) / hits.length : 0;
-  const dedupedExtras = dedupeByPitchClass(extras);
-  const score = clamp(
-    Math.round(coverage * 60 + (orderOk ? 15 : 0) + intonation * 0.25 - dedupedExtras.length * 4),
-    0,
-    100
-  );
-
-  const notes: NoteOutcome[] = matches.map((m, i) => ({
-    label: expectedLabels[i],
-    midi: target.rootMidi + target.intervals[i],
-    status: m === null ? 'missing' : Math.abs(m.cents) <= SLIGHT_CENTS ? 'hit' : 'close',
-    cents: m === null ? null : Math.round(m.cents),
-  }));
-  for (const extra of dedupedExtras) {
-    notes.push({ label: t('earTraining.feedback.sung', { note: noteName(extra.midi) }), status: 'extra', cents: null });
-  }
-
-  const missingNames = matches.flatMap((m, i) => (m === null ? [expectedNames[i]] : []));
-  const allFound = missingNames.length === 0;
-  const detail = !allFound
-    ? t('earTraining.feedback.missing', { notes: missingNames.join(t('common.and')), count: missingNames.length })
-    : !orderOk
-      ? target.order === 'ascending'
-        ? t('earTraining.feedback.bottomUp')
-        : t('earTraining.feedback.orderAsked')
-      : hits.every((m) => Math.abs(m.cents) <= SLIGHT_CENTS)
-        ? t('earTraining.feedback.chordInTune')
-        : t('earTraining.feedback.chordPolish');
-
-  const signed = hits.map((m) => m.cents);
-  return {
-    ok: allFound && orderOk,
-    score,
-    ...withVerdict(allFound && orderOk ? 'love' : coverage >= 0.5 ? 'almost' : 'retry'),
-    detail,
-    expected: expectedText,
-    actual: sungOrder.map((m) => noteName(Math.round(m.note.midi))).join('  ·  ') || '—',
-    avgCents: signed.length ? Math.round(signed.reduce((a, c) => a + Math.abs(c), 0) / signed.length) : null,
-    signedCents: signed.length ? Math.round(signed.reduce((a, c) => a + c, 0) / signed.length) : null,
-    pitchAccuracy: Math.round(intonation),
-    rhythmAccuracy: null,
-    notes,
-  };
+  return { results, currentCents };
 }
 
-function dedupeByPitchClass(notes: SungNote[]): SungNote[] {
-  const seen = new Set<number>();
-  return notes.filter((n) => {
-    const pc = Math.round(n.midi) % 12;
-    if (seen.has(pc)) return false;
-    seen.add(pc);
-    return true;
+/**
+ * Grade "sing the chord, one note at a time". The singer is asked for each
+ * chord tone in turn; every caught note becomes a circle on screen, and the
+ * round is over once the last one is in (`step.index === step.total`).
+ */
+export function evaluateChordSteps(frames: SungFrame[], elapsedSec: number, target: ChordStepTarget): RoundScore {
+  const total = target.order.length;
+  const { results: steps, currentCents } = walkSteps(frames, elapsedSec, target);
+  const midiOf = (idx: number) => target.rootMidi + target.intervals[idx];
+  const expectedNames = target.order.map((idx) => noteName(midiOf(idx)));
+
+  const notes: NoteOutcome[] = target.order.map((idx, i) => {
+    const s = steps[i];
+    return {
+      label: `${noteName(midiOf(idx))} — ${chordDegreeName(target.intervals[idx])}`,
+      midi: midiOf(idx),
+      status: s ? s.status : 'missing',
+      cents: s?.cents == null ? null : Math.round(s.cents),
+    };
   });
+
+  const found = steps.filter((s) => s.status === 'hit' || s.status === 'close');
+  const sungAny = steps.some((s) => s.sungMidi !== null);
+  const step = { index: steps.length, total };
+
+  if (frames.length < MIN_FRAMES && !sungAny) {
+    return { ...notHeard(expectedNames.join('  ·  ')), notes, step, currentCents };
+  }
+
+  const score = Math.round(
+    target.order.reduce((sum, _, i) => {
+      const s = steps[i];
+      return sum + (s && s.cents !== null && s.status !== 'wrong' ? centsScore(Math.abs(s.cents)) : 0);
+    }, 0) / total
+  );
+
+  const allFound = found.length === total;
+  const missingNames = expectedNames.filter((_, i) => {
+    const s = steps[i];
+    return !s || (s.status !== 'hit' && s.status !== 'close');
+  });
+  const detail = !allFound
+    ? t('earTraining.feedback.missing', { notes: missingNames.join(t('common.and')), count: missingNames.length })
+    : found.every((s) => s.status === 'hit')
+      ? t('earTraining.feedback.chordInTune')
+      : t('earTraining.feedback.chordPolish');
+
+  const signed = found.map((s) => s.cents ?? 0);
+  return {
+    ok: allFound,
+    score,
+    ...withVerdict(allFound ? 'love' : found.length / total >= 0.5 ? 'almost' : sungAny ? 'retry' : 'unheard'),
+    detail,
+    expected: expectedNames.join('  ·  '),
+    actual: sungAny ? steps.map((s) => (s.sungMidi === null ? '–' : noteName(Math.round(s.sungMidi)))).join('  ·  ') : '—',
+    avgCents: signed.length ? Math.round(signed.reduce((a, c) => a + Math.abs(c), 0) / signed.length) : null,
+    signedCents: signed.length ? Math.round(signed.reduce((a, c) => a + c, 0) / signed.length) : null,
+    pitchAccuracy: found.length ? Math.round(found.reduce((a, s) => a + centsScore(Math.abs(s.cents ?? 0)), 0) / found.length) : 0,
+    rhythmAccuracy: null,
+    notes,
+    step,
+    currentCents,
+  };
 }
 
 /* ------------------------------------------------------------------ *

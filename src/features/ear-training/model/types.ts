@@ -61,7 +61,13 @@ export interface SingResponse {
    * growing frame log for the live readout and once at window close for the
    * result — same function, so live and final can never disagree.
    */
-  evaluate(frames: SungFrame[]): RoundScore;
+  evaluate(frames: SungFrame[], elapsedSec: number): RoundScore;
+  /**
+   * Step-by-step rounds: the headline for each step ("Sing the 1st note"...).
+   * The evaluator reports progress in `RoundScore.step`; once every step is
+   * in, the engine closes the window early and shows the result.
+   */
+  stepPrompts?: string[];
 }
 
 /** The user answers by tapping one of a few buttons. */

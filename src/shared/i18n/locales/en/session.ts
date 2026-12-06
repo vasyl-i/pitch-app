@@ -5,6 +5,7 @@ export const session = {
     listen: 'Listen...',
     hold: 'Hold that note in your mind',
     getReady: 'Get ready to sing',
+    allNotesIn: 'That’s the whole chord',
     accuracy: '{{score}}% accuracy',
     targetVsResult: 'Target note · {{expected}} · Your result · {{actual}}',
     counter: 'Round {{round}} of {{total}}',

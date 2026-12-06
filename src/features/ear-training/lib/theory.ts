@@ -144,36 +144,89 @@ const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
 const SHORT_BEAT = 0.45;
 const LONG_BEAT = 0.9;
 
+/** semitones above the tonic of a scale-degree index (7 = the octave) */
+const degreeStep = (d: number) => (d === 7 ? 12 : MAJOR_SCALE[d]);
+
+/** chord tones of the tonic triad, as scale-degree indices (0 = tonic, 7 = octave) */
+const TONIC_TRIAD = new Set([0, 2, 4, 7]);
+
 /**
- * Original short melody: a stepwise-biased random walk on a major scale,
- * fitted inside the singer's range. Steps dominate so the result is singable;
- * the occasional third keeps it from sounding like a scale drill.
+ * One phrase's scale-degree line (0 = tonic … 7 = octave), shaped like a
+ * tune rather than a random walk:
+ *
+ * - starts on a tonic-triad note (do, mi or sol) and ends on the tonic,
+ *   reached by step (re → do, or ti → high do), so every phrase resolves
+ * - moves mostly by step; a leap is only a third, only onto a triad note,
+ *   and is followed by a step back the other way
+ * - never runs more than three moves in one direction
+ *
+ * Built by rejection sampling: random lines that break the ending rule are
+ * thrown away, so every rule above holds for every phrase returned.
+ */
+export function melodyDegrees(noteCount: number, maxDegree: number): number[] {
+  const top = Math.max(4, Math.min(7, maxDegree));
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const endHigh = top >= 7 && Math.random() < 0.25;
+    const end = endHigh ? 7 : 0;
+    const approach = endHigh ? 6 : 1;
+    const line = [pick([0, 2, 4])];
+    let lastMove = 0;
+    let run = 0;
+    let ok = true;
+    while (line.length < noteCount - 1) {
+      const cur = line[line.length - 1];
+      const afterLeap = Math.abs(lastMove) === 2;
+      const options: number[] = [];
+      for (const move of [-2, -1, 0, 1, 2]) {
+        const next = cur + move;
+        if (next < 0 || next > top) continue;
+        if (move === 0 && (lastMove === 0 || noteCount < 5)) continue; // at most one repeat, and none in short phrases
+        if (Math.abs(move) === 2 && (afterLeap || !TONIC_TRIAD.has(next))) continue;
+        if (afterLeap && Math.sign(move) !== -Math.sign(lastMove)) continue; // step back after a leap
+        if (move !== 0 && Math.sign(move) === Math.sign(lastMove) && run >= 3) continue;
+        // steps are four times as likely as leaps or a repeat
+        const weight = Math.abs(move) === 1 ? 4 : 1;
+        for (let w = 0; w < weight; w++) options.push(move);
+      }
+      if (options.length === 0) {
+        ok = false;
+        break;
+      }
+      const move = pick(options);
+      run = move !== 0 && Math.sign(move) === Math.sign(lastMove) ? run + 1 : 1;
+      lastMove = move;
+      line.push(cur + move);
+    }
+    // a 2-note phrase has no room to approach; otherwise the last walked note must lead home by step
+    if (!ok || (noteCount > 2 && line[line.length - 1] !== approach)) continue;
+    line.push(end);
+    return line.slice(0, noteCount);
+  }
+  // practically unreachable; a plain, singable fallback
+  return [2, 1, 0, 1, 2, 3, 1, 0].slice(-noteCount);
+}
+
+/**
+ * Original short melody in one major key, fitted inside the singer's range.
+ * See `melodyDegrees` for the shape; the rhythm is even, with a long final
+ * note and, in longer phrases, a long note halfway as a breath point.
  */
 export function generateMelody(noteCount: number, range: { low: number; high: number }): MelodyNote[] {
-  const tonic = randomInt(range.low, Math.max(range.low, range.high - 9));
-  // scale degrees available without leaving the range
-  const degrees: number[] = [];
-  for (let oct = 0; oct < 2; oct++) {
-    for (const step of MAJOR_SCALE) {
-      const midi = tonic + oct * 12 + step;
-      if (midi >= range.low && midi <= range.high) degrees.push(midi);
-    }
-  }
-  if (degrees.length < 3) degrees.push(tonic, tonic + 2, tonic + 4);
+  // tonic to octave if the range allows it, else tonic to sol at least
+  const span = range.high - range.low >= 12 ? 12 : 7;
+  const tonic = randomInt(range.low, Math.max(range.low, range.high - span));
+  let maxDegree = 0;
+  while (maxDegree < 7 && tonic + degreeStep(maxDegree + 1) <= range.high) maxDegree++;
+  const degrees = melodyDegrees(noteCount, maxDegree);
 
-  let index = degrees.indexOf(tonic);
-  if (index < 0) index = 0;
+  const breath = noteCount >= 6 ? Math.floor(noteCount / 2) - 1 : -1;
   const notes: MelodyNote[] = [];
   let t = 0;
-  for (let i = 0; i < noteCount; i++) {
-    const isLast = i === noteCount - 1;
-    const duration = isLast || Math.random() < 0.25 ? LONG_BEAT : SHORT_BEAT;
-    notes.push({ midi: degrees[index], start: t, duration });
+  degrees.forEach((d, i) => {
+    const duration = i === noteCount - 1 || i === breath ? LONG_BEAT : SHORT_BEAT;
+    notes.push({ midi: tonic + degreeStep(d), start: t, duration });
     t += duration + 0.06; // small articulation gap
-    const stride = Math.random() < 0.75 ? 1 : 2;
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    index = Math.min(degrees.length - 1, Math.max(0, index + dir * stride));
-  }
+  });
   return notes;
 }
 

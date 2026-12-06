@@ -8,6 +8,7 @@ export const session: PtLocaleShape<typeof en> = {
     listen: 'Ouça...',
     hold: 'Guarde essa nota na memória',
     getReady: 'Prepare-se para cantar',
+    allNotesIn: 'É o acorde completo',
     accuracy: '{{score}}% de precisão',
     targetVsResult: 'Nota alvo · {{expected}} · O seu resultado · {{actual}}',
     counter: 'Ronda {{round}} de {{total}}',

@@ -17,7 +17,8 @@
  */
 import {
   evaluateChoice,
-  evaluateChordTones,
+  evaluateChordSteps,
+  STEP_TIMEOUT_SEC,
   evaluateMelodyEcho,
   evaluateSingleTarget,
 } from '../lib/evaluators';
@@ -119,6 +120,17 @@ function shuffled<T>(items: T[]): T[] {
   return a;
 }
 
+/** "Sing the 1st note" ... per position; a requested order names the degree instead */
+const STEP_KEYS = [
+  'earTraining.instructions.chordStep1',
+  'earTraining.instructions.chordStep2',
+  'earTraining.instructions.chordStep3',
+  'earTraining.instructions.chordStep4',
+] as const;
+
+/** after the last note is in, the circles stay up this long before the result */
+const CHORD_STEP_SLACK_SEC = 1;
+
 const chordTones: ExerciseDefinition = {
   id: 'chord-tones',
   title: 'Chord tones',
@@ -136,28 +148,29 @@ const chordTones: ExerciseDefinition = {
     const rootMidi = randomMidiAvoiding(ctx.range.low, hi, ctx.previousPc);
     const midis = chordMidis(rootMidi, type.id);
 
-    const order = tier === 'advanced' ? 'requested' : tier === 'intermediate' ? 'ascending' : 'any';
-    const requestedOrder = order === 'requested' ? shuffled(type.intervals.map((_, i) => i)) : undefined;
-    const instruction =
-      order === 'any'
-        ? t('earTraining.instructions.chordAnyOrder', { count: midis.length })
-        : order === 'ascending'
-          ? t('earTraining.instructions.chordBottomUp', { count: midis.length })
-          : t('earTraining.instructions.chordRequested', {
-              degrees: requestedOrder!.map((i) => chordDegreeName(type.intervals[i])).join(' · '),
-            });
+    // one note at a time: bottom up, except advanced asks for the tones in a shuffled order
+    const ascending = type.intervals.map((_, i) => i);
+    const requested = tier === 'advanced';
+    const order = requested ? shuffled(ascending) : ascending;
+    const stepPrompts = order.map((idx, i) =>
+      requested
+        ? t('earTraining.instructions.chordStepDegree', { degree: chordDegreeName(type.intervals[idx]) })
+        : t(STEP_KEYS[i])
+    );
 
     return {
       prompt: chordScript(midis),
       answerPrompt: answerArpeggio(midis),
-      instruction,
+      instruction: stepPrompts[0],
       answerPc: pitchClassOf(rootMidi),
       response: {
         kind: 'sing',
-        windowMs: 1800 * midis.length + 1400,
+        // every step can time out; the window closes early once all notes are in
+        windowMs: (STEP_TIMEOUT_SEC * order.length + CHORD_STEP_SLACK_SEC) * 1000,
         countdownSec: 3,
-        evaluate: (frames) =>
-          evaluateChordTones(frames, { intervals: type.intervals, rootMidi, order, requestedOrder }),
+        stepPrompts,
+        evaluate: (frames, elapsedSec) =>
+          evaluateChordSteps(frames, elapsedSec, { intervals: type.intervals, rootMidi, order }),
       },
     };
   },

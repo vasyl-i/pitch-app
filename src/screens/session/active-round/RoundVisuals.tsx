@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import type { NoteOutcome, RoundScore, RoundVerdict } from '@/features/ear-training';
 import { AppText } from '@/shared/ui';
-import { palette, spacing } from '@/shared/theme';
+import { palette, spacing, whiteAlpha } from '@/shared/theme';
 import { useTranslation } from '@/shared/i18n';
 import LottieView from 'lottie-react-native';
-import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutLeft } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutLeft, ZoomIn } from 'react-native-reanimated';
 
 
 const MASCOTS: Record<RoundVerdict, number> = {
@@ -151,6 +151,51 @@ export function OutcomeDots({ outcomes }: { outcomes: NoteOutcome[] }) {
     );
 }
 
+const STEP_COLORS: Record<NoteOutcome['status'], string> = {
+    hit: palette.accent,
+    close: palette.caution,
+    wrong: palette.danger,
+    extra: palette.danger,
+    missing: whiteAlpha(0.14),
+};
+
+/**
+ * Sing the chord: one circle per note, all shown from the first step. A circle
+ * stays an empty ring with "?" until its note is sung, the one being asked for
+ * now is ringed in the accent, and a sung note fills in with its colour and name.
+ */
+export function StepCircles({ total, current, done }: { total: number; current: number; done: NoteOutcome[] }) {
+    return (
+        <View style={styles.steps}>
+            {Array.from({ length: total }, (_, i) => {
+                const outcome = done[i];
+                const sung = outcome !== undefined && outcome.status !== 'missing';
+                const active = i === current && outcome === undefined;
+                return (
+                    <View key={i} style={styles.step}>
+                        <View style={[styles.stepCircle, active ? styles.stepActive : styles.stepPending]}>
+                            {outcome && (
+                                <Animated.View
+                                    entering={ZoomIn.springify().damping(14)}
+                                    style={[styles.stepFill, { backgroundColor: STEP_COLORS[outcome.status] }]}
+                                />
+                            )}
+                        </View>
+                        <AppText
+                            variant="caption"
+                            weight={active ? 'bold' : undefined}
+                            color={sung ? palette.textSecondary : active ? palette.accentTertiary : palette.textFaint}
+                            center
+                        >
+                            {sung ? outcome.label.split(' — ')[0] : '?'}
+                        </AppText>
+                    </View>
+                );
+            })}
+        </View>
+    );
+}
+
 const styles = StyleSheet.create({
     singBack: { alignItems: 'center', marginTop: spacing.lg, gap: spacing.xs },
     noteBox: { height: 60, overflow: 'visible', justifyContent: 'center' },
@@ -161,5 +206,12 @@ const styles = StyleSheet.create({
     mascot: { width: 140, height: 140, marginBottom: spacing.md },
     detail: { marginTop: spacing.xs },
     comparison: { marginTop: spacing.sm },
+    steps: { flexDirection: 'row', gap: spacing.lg, justifyContent: 'center', marginTop: spacing.lg, minHeight: 72 },
+    step: { alignItems: 'center', gap: spacing.xs },
+    stepCircle: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    stepPending: { borderColor: whiteAlpha(0.22) },
+    stepActive: { borderColor: palette.accentTertiary, transform: [{ scale: 1.12 }] },
+    // covers the ring too, so a sung note reads as one solid circle
+    stepFill: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: 22 },
     dots: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'center', marginTop: spacing.md, flexWrap: 'wrap' },
 });

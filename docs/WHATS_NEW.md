@@ -7,6 +7,26 @@ Store locales: `en-US` (App Store `en-US`), `uk`, `pt-PT`.
 
 Song titles stay in English in every locale (same rule as in the app).
 
+## 1.5.4
+
+### en-US
+
+What's new in 1.5.4
+
+• We fixed the difficulty of the Echo the melody and Chord tones exercises.
+
+### uk
+
+Що нового у 1.5.4
+
+• Виправили складність вправ «Повторіть мелодію» та «Звуки акорду».
+
+### pt-PT
+
+Novidades na 1.5.4
+
+• Corrigimos a dificuldade dos exercícios "Repita a melodia" e "Notas do acorde".
+
 ## 1.5.3
 
 ### en-US

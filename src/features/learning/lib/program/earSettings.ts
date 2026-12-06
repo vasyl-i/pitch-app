@@ -10,8 +10,8 @@ import type { SingingLevel } from '../level';
 
 /** per drill and level: the ids to rotate through by program day */
 const EXPLICIT: Partial<Record<string, Record<SingingLevel, readonly string[]>>> = {
-  // 3–4 notes for newbies, 5–8 after that
-  'melody-echo': { newbie: ['intermediate'], 'rising-star': ['advanced'], headliner: ['advanced'] },
+  // 3–4 notes until headliner; 5–8 note phrases are for headliners only
+  'melody-echo': { newbie: ['intermediate'], 'rising-star': ['intermediate'], headliner: ['advanced'] },
   // hold the note 5 s, 10 s, then 10 or 20 s
   'pitch-memory': { newbie: ['easy'], 'rising-star': ['medium'], headliner: ['medium', 'hard'] },
   // content types rather than levels: intervals are the gentlest
