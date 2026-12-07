@@ -1,0 +1,48 @@
+import type { ManyLocaleShape } from '../../types';
+import type { common as en, nav as enNav } from '../en/common';
+
+export const common: ManyLocaleShape<typeof en> = {
+  back: 'Indietro',
+  close: 'Chiudi',
+  cancel: 'Annulla',
+  continue: 'Continua',
+  start: 'Inizia',
+  skip: 'Salta',
+  save: 'Salva',
+  tryAgain: 'Riprova',
+  notNow: 'Non ora',
+  openSettings: 'Apri Impostazioni',
+  delete: 'Elimina',
+  and: ' e ',
+  next: 'Avanti',
+  done: 'Fine',
+  goBack: 'Torna indietro',
+  error: 'Errore',
+  tryAgainLater: 'Riprova più tardi',
+  somethingWentWrong: 'Qualcosa è andato storto',
+  dontShowAgain: 'Non mostrare più',
+  reminderHour: 'Ora del promemoria',
+  reminderMinute: 'Minuto del promemoria',
+  minutesShort_one: '{{count}} min',
+  minutesShort_many: '{{count}} min',
+  minutesShort_other: '{{count}} min',
+  approxSeconds_one: '~{{count}} s',
+  approxSeconds_many: '~{{count}} s',
+  approxSeconds_other: '~{{count}} s',
+  approxMinutes_one: '~{{count}} min',
+  approxMinutes_many: '~{{count}} min',
+  approxMinutes_other: '~{{count}} min',
+  daysShort_one: '{{count}} g',
+  daysShort_many: '{{count}} g',
+  daysShort_other: '{{count}} g',
+  offline: 'Offline',
+  offlineToastTitle: 'Sei offline',
+  offlineToastMessage: 'I tuoi progressi sono salvati su questo dispositivo e si sincronizzeranno al ritorno online.',
+};
+
+export const nav: ManyLocaleShape<typeof enNav> = {
+  home: 'Home',
+  exercises: 'Esercizi',
+  progress: 'Progressi',
+  account: 'Account',
+};

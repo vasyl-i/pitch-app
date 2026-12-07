@@ -1,12 +1,22 @@
+import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import { AppText } from '@/shared/ui';
+import { AnchoredOptions, AppText, type Anchor, type Option } from '@/shared/ui';
 import { palette, radii, spacing } from '@/shared/theme';
+
+/** a row that picks a value in place: tapping it opens these options under it */
+export interface SettingsRowDropdown {
+  options: Option<string>[];
+  selected: string;
+  onSelect: (value: string) => void;
+}
 
 export interface SettingsRowData {
   key: string;
   title: string;
   subtitle: string;
-  onPress: () => void;
+  /** what tapping the row does; ignored when `dropdown` is set */
+  onPress?: () => void;
+  dropdown?: SettingsRowDropdown;
   /** the row's icon image, or an emoji (e.g. a flag) drawn in its place */
   icon: ImageSourcePropType | string;
   destructive?: boolean;
@@ -30,9 +40,20 @@ export function SettingsGroup({ label, rows, compact }: { label: string; rows: S
   );
 }
 
+const DROPDOWN_VISIBLE_ROWS = 7;
+
 function SettingsRow({ row, last, compact }: { row: SettingsRowData; last: boolean; compact: boolean }) {
+  const rowRef = useRef<View>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const { dropdown } = row;
+
+  const onPress = dropdown
+    ? () => rowRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))
+    : row.onPress;
+
   return (
-    <Pressable style={styles.pressable} accessibilityRole="button" onPress={row.onPress}>
+    <>
+    <Pressable ref={rowRef} style={styles.pressable} accessibilityRole="button" onPress={onPress}>
       {({ pressed }) => (
         <View style={[styles.row, !last && styles.divided, pressed && styles.pressed]}>
           <View style={styles.iconCircle}>
@@ -53,10 +74,21 @@ function SettingsRow({ row, last, compact }: { row: SettingsRowData; last: boole
               {row.subtitle}
             </AppText>
           </View>
-          <Image source={CHEVRON} style={styles.chevron} />
+          <Image source={CHEVRON} style={[styles.chevron, dropdown && (anchor ? styles.chevronUp : styles.chevronDown)]} />
         </View>
       )}
     </Pressable>
+    {dropdown && (
+      <AnchoredOptions
+        anchor={anchor}
+        options={dropdown.options}
+        selected={dropdown.selected}
+        onSelect={dropdown.onSelect}
+        onClose={() => setAnchor(null)}
+        maxVisibleRows={DROPDOWN_VISIBLE_ROWS}
+      />
+    )}
+    </>
   );
 }
 
@@ -73,4 +105,6 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   subtitle: { marginTop: 2 },
   chevron: { width: 16, height: 16 },
+  chevronDown: { transform: [{ rotate: '90deg' }] },
+  chevronUp: { transform: [{ rotate: '-90deg' }] },
 });

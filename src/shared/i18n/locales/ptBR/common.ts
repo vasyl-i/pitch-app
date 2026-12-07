@@ -1,0 +1,48 @@
+import type { ManyLocaleShape } from '../../types';
+import type { common as en, nav as enNav } from '../en/common';
+
+export const common: ManyLocaleShape<typeof en> = {
+  back: 'Voltar',
+  close: 'Fechar',
+  cancel: 'Cancelar',
+  continue: 'Continuar',
+  start: 'Começar',
+  skip: 'Pular',
+  save: 'Salvar',
+  tryAgain: 'Tentar novamente',
+  notNow: 'Agora não',
+  openSettings: 'Abrir Ajustes',
+  delete: 'Excluir',
+  and: ' e ',
+  next: 'Próximo',
+  done: 'Concluído',
+  goBack: 'Voltar',
+  error: 'Erro',
+  tryAgainLater: 'Tente novamente mais tarde',
+  somethingWentWrong: 'Algo deu errado',
+  dontShowAgain: 'Não mostrar novamente',
+  reminderHour: 'Hora do lembrete',
+  reminderMinute: 'Minuto do lembrete',
+  minutesShort_one: '{{count}} min',
+  minutesShort_many: '{{count}} min',
+  minutesShort_other: '{{count}} min',
+  approxSeconds_one: '~{{count}} s',
+  approxSeconds_many: '~{{count}} s',
+  approxSeconds_other: '~{{count}} s',
+  approxMinutes_one: '~{{count}} min',
+  approxMinutes_many: '~{{count}} min',
+  approxMinutes_other: '~{{count}} min',
+  daysShort_one: '{{count}} d',
+  daysShort_many: '{{count}} d',
+  daysShort_other: '{{count}} d',
+  offline: 'Offline',
+  offlineToastTitle: 'Sem conexão com a internet',
+  offlineToastMessage: 'Seu progresso fica salvo no dispositivo e sincroniza quando você voltar a ter conexão.',
+};
+
+export const nav: ManyLocaleShape<typeof enNav> = {
+  home: 'Início',
+  exercises: 'Exercícios',
+  progress: 'Progresso',
+  account: 'Conta',
+};

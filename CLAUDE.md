@@ -23,7 +23,7 @@ patches/        patch-package patches
 - react-native-audio-api (mic capture)
 - @shopify/react-native-skia (staff rendering, pitch overlay)
 - react-native-reanimated 4.5 + react-native-worklets
-- i18next + react-i18next + expo-localization (English + Ukrainian)
+- i18next + react-i18next + expo-localization (17 languages: English, Spanish, French, German, Italian, Portuguese PT/BR, Dutch, Polish, Czech, Romanian, Swedish, Danish, Norwegian, Turkish, Indonesian, Ukrainian)
 
 ## App architecture (Feature-Sliced Design)
 
@@ -57,7 +57,7 @@ Import direction: `app -> screens -> features -> entities -> shared` (no reverse
 
 ## Localization (`src/shared/i18n`)
 
-- EN / UK / PT-PT. **Never hardcode UI copy**: add keys to `locales/{en,uk,pt}/<area>.ts` (missing keys fail `npm run typecheck`); `useTranslation()` in components, `t` from `@/shared/i18n` elsewhere
+- EN, ES, FR, DE, IT, PT-PT, PT-BR, NL, PL, CS, RO, SV, DA, NB, TR, ID, UK (catalogs in `locales/<lang>/`). **Never hardcode UI copy**: add keys to `locales/en/<area>.ts` (the other languages follow via `i18n-sync`) (missing keys fail `npm run typecheck`); `useTranslation()` in components, `t` from `@/shared/i18n` elsewhere
 - Song titles are never translated; dates/numbers via `formatDate`/`formatNumber` etc.
 - Full rules (plurals, content overlays, native strings, fonts): `src/shared/i18n/CLAUDE.md`
 
@@ -96,7 +96,7 @@ npm run benchmark:check # Check against committed baselines
 
 The main session decides and plans; hand off work that reads a lot but reports little. Give every agent a precise spec, not "figure it out".
 - `checker` (Haiku): after code changes, instead of running typecheck/tests/benchmark inline. Returns only failures
-- `i18n-sync` (Haiku): after adding `en` keys or content items, for the uk/pt translations
+- `i18n-sync` (Haiku): after adding `en` keys or content items, for the other languages' translations
 - `builder` (Sonnet): a decided, multi-file change. Pass files, the change and acceptance criteria. Small edits (1-2 files) stay inline
 - `reviewer` (Sonnet): the diff before a commit, for correctness and hard constraints
 - Built-in `Explore`: broad searches where only the conclusion matters

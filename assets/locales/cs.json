@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym tě poslouchá, když zpíváš, aby ti ukázal, jaký tón zpíváš. Zvuk nikdy neopustí tvé zařízení.",
+    "NSPhotoLibraryUsageDescription": "PitchGym používá tvou knihovnu fotek jen ke sdílení nebo ukládání obrázků tvého pokroku, které se rozhodneš sdílet.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym ukládá obrázky tvého pokroku do tvé knihovny fotek, když se je rozhodneš sdílet."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

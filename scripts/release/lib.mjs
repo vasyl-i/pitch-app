@@ -1,5 +1,7 @@
 /** Shared helpers for the release scripts (scripts/release/*.mjs). */
 import { readFileSync } from 'node:fs';
+import { sign } from 'node:crypto';
+import { basename } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
 export function fail(message) {
@@ -88,4 +90,122 @@ export async function fetchWithRetry(url, init) {
     }
     return res;
   }
+}
+
+/**
+ * Store languages, keyed by the App Store code (also the key in docs/WHATS_NEW.md, in
+ * store/listings/<code>.json and the screenshot folder name) → the Google Play code.
+ */
+export const STORE_LOCALES = {
+  'en-US': 'en-US',
+  'es-ES': 'es-ES',
+  'fr-FR': 'fr-FR',
+  'de-DE': 'de-DE',
+  it: 'it-IT',
+  'pt-PT': 'pt-PT',
+  'pt-BR': 'pt-BR',
+  'nl-NL': 'nl-NL',
+  pl: 'pl-PL',
+  cs: 'cs-CZ',
+  ro: 'ro',
+  sv: 'sv-SE',
+  da: 'da-DK',
+  no: 'no-NO',
+  tr: 'tr-TR',
+  id: 'id',
+  uk: 'uk',
+};
+
+/** Google Play code for an App Store / WHATS_NEW.md locale (unknown ones pass through). */
+export const playLocale = (locale) => STORE_LOCALES[locale] ?? locale;
+
+// ---------------------------------------------------------------- store API clients
+
+/** App Store Connect API client from ASC_ISSUER_ID + the AuthKey_*.p8 (see submit-ios-review.mjs). */
+export function ascClient() {
+  const keyPath = process.env.PITCHGYM_ASC_KEY_PATH ?? './AuthKey_AFM47GC9H2.p8';
+  const keyId = process.env.PITCHGYM_ASC_KEY_ID ?? basename(keyPath).match(/^AuthKey_(\w+)\.p8$/)?.[1];
+  const issuerId = process.env.ASC_ISSUER_ID;
+  if (!issuerId) fail('Set ASC_ISSUER_ID in .env (App Store Connect → Users and Access → Integrations).');
+  if (!keyId) fail('Set PITCHGYM_ASC_KEY_ID in .env (could not read it from the key file name).');
+  let privateKey;
+  try {
+    privateKey = readFileSync(keyPath, 'utf8');
+  } catch {
+    fail(`App Store Connect API key not found at ${keyPath}`);
+  }
+  const appId = JSON.parse(readFileSync('eas.json', 'utf8')).submit?.production?.ios?.ascAppId;
+  if (!appId) fail('eas.json is missing submit.production.ios.ascAppId');
+
+  const token = () => {
+    const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+    const now = Math.floor(Date.now() / 1000);
+    const unsigned = `${b64({ alg: 'ES256', kid: keyId, typ: 'JWT' })}.${b64({ iss: issuerId, iat: now, exp: now + 15 * 60, aud: 'appstoreconnect-v1' })}`;
+    return `${unsigned}.${sign('sha256', Buffer.from(unsigned), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+  };
+  async function api(method, path, body) {
+    const res = await fetchWithRetry(`https://api.appstoreconnect.apple.com/v1${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const details = (json.errors ?? []).map((e) => `  ${e.status} ${e.code}: ${e.title}${e.detail ? ` — ${e.detail}` : ''}`).join('\n');
+      throw new Error(`${method} ${path} failed (${res.status})\n${details}`);
+    }
+    return json;
+  }
+  return { appId, api };
+}
+
+/** Google Play Developer API client from ./play-store-service-account.json. */
+export async function playClient() {
+  const pkg = JSON.parse(readFileSync('app.json', 'utf8')).expo.android.package;
+  const keyPath = process.env.PITCHGYM_PLAY_KEY_PATH ?? './play-store-service-account.json';
+  let account;
+  try {
+    account = JSON.parse(readFileSync(keyPath, 'utf8'));
+  } catch {
+    fail(`Play service account key not found at ${keyPath}`);
+  }
+  const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: account.client_email,
+    scope: 'https://www.googleapis.com/auth/androidpublisher',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const assertion = `${unsigned}.${sign('sha256', Buffer.from(unsigned), account.private_key).toString('base64url')}`;
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+  });
+  const { access_token: bearer, error, error_description } = await tokenRes.json();
+  if (!bearer) fail(`Google sign-in failed: ${error_description ?? error ?? tokenRes.status}`);
+
+  const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}`;
+  const uploadBase = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${pkg}`;
+  /** `path` is relative to the app; `raw` sends bytes (an image) to the upload endpoint */
+  async function api(method, path, { body, raw, contentType } = {}) {
+    const url = `${raw ? uploadBase : base}${path}${raw ? `${path.includes('?') ? '&' : '?'}uploadType=media` : ''}`;
+    const res = await fetchWithRetry(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        ...(raw ? { 'Content-Type': contentType } : body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    });
+    if (res.status === 204) return null;
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : null;
+    if (!res.ok) throw new Error(`${method} ${path} failed (${res.status})\n  ${json?.error?.message ?? text}`);
+    return json;
+  }
+  return { api };
 }

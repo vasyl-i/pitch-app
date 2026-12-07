@@ -1,6 +1,6 @@
 {
   "name": "pitch-coach",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -14,6 +14,7 @@
     "release:android": "eas build --platform android --profile production --auto-submit",
     "submit:ios": "node --env-file-if-exists=.env scripts/release/submit-ios-review.mjs",
     "submit:android": "node scripts/release/submit-android-review.mjs",
+    "store:listings": "node --env-file-if-exists=.env scripts/release/store-listings.mjs",
     "build:android:local": "eas build --platform android --profile production --local --output ../pitchgym-builds/pitchgym.aab",
     "typecheck": "tsc --noEmit",
     "lint:rules": "node scripts/check-rules.mjs",

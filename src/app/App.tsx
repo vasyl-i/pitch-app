@@ -16,7 +16,7 @@ import { LanguageSync } from './sync/LanguageSync';
 import { NetworkSync } from './sync/NetworkSync';
 import { SyncManager } from './sync/SyncManager';
 import { ReminderSync } from './sync/ReminderSync';
-import { TrialReminderSync } from './sync/TrialReminderSync';
+import { LegacyTrialReminderCleanup } from './sync/LegacyTrialReminderCleanup';
 import { UserPropertiesSync } from './sync/UserPropertiesSync';
 
 export default function App() {
@@ -37,7 +37,7 @@ export default function App() {
               {/* background work that needs a signed-in (or guest) user */}
               <SyncManager />
               <ReminderSync />
-              <TrialReminderSync />
+              <LegacyTrialReminderCleanup />
               <UserPropertiesSync />
               <PasswordResetRedirect />
               <RootNavigator />

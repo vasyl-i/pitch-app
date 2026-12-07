@@ -64,9 +64,6 @@ export const profile = {
     logOutGuest: 'Using the app as a guest',
     deleteAccountSubtitle: 'Remove account and all data',
   },
-  languageSettings: {
-    appLanguage: 'App language',
-  },
   soundSettings: {
     bluetooth: {
       title: 'Bluetooth headphone delay',

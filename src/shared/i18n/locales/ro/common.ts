@@ -1,0 +1,48 @@
+import type { FewLocaleShape } from '../../types';
+import type { common as en, nav as enNav } from '../en/common';
+
+export const common: FewLocaleShape<typeof en> = {
+  back: 'Înapoi',
+  close: 'Închide',
+  cancel: 'Anulează',
+  continue: 'Continuă',
+  start: 'Start',
+  skip: 'Omite',
+  save: 'Salvează',
+  tryAgain: 'Încearcă din nou',
+  notNow: 'Nu acum',
+  openSettings: 'Deschide Setările',
+  delete: 'Șterge',
+  and: ' și ',
+  next: 'Înainte',
+  done: 'Gata',
+  goBack: 'Înapoi',
+  error: 'Eroare',
+  tryAgainLater: 'Încearcă din nou mai târziu',
+  somethingWentWrong: 'Ceva n-a mers bine',
+  dontShowAgain: 'Nu mai arăta',
+  reminderHour: 'Ora reminderului',
+  reminderMinute: 'Minutul reminderului',
+  minutesShort_one: '{{count}} min',
+  minutesShort_few: '{{count}} min',
+  minutesShort_other: '{{count}} min',
+  approxSeconds_one: '~{{count}} sec',
+  approxSeconds_few: '~{{count}} sec',
+  approxSeconds_other: '~{{count}} sec',
+  approxMinutes_one: '~{{count}} min',
+  approxMinutes_few: '~{{count}} min',
+  approxMinutes_other: '~{{count}} min',
+  daysShort_one: '{{count}} z',
+  daysShort_few: '{{count}} z',
+  daysShort_other: '{{count}} z',
+  offline: 'Offline',
+  offlineToastTitle: 'Ești offline',
+  offlineToastMessage: 'Progresul e salvat pe acest dispozitiv și se sincronizează când ești din nou online.',
+};
+
+export const nav: FewLocaleShape<typeof enNav> = {
+  home: 'Acasă',
+  exercises: 'Exerciții',
+  progress: 'Progres',
+  account: 'Cont',
+};

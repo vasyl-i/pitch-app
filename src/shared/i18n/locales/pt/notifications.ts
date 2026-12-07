@@ -22,10 +22,6 @@ export const notifications: PtLocaleShape<typeof en> = {
   },
   channel: {
     name: 'Lembretes de prática',
-    description: 'Lembretes diários de prática e avisos do período experimental',
-  },
-  trialEnding: {
-    title: 'O seu período experimental termina amanhã',
-    body: 'Só um aviso — a sua subscrição começa amanhã. Pode geri-la a qualquer momento nas definições.',
+    description: 'Lembretes diários de prática',
   },
 };

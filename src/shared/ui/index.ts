@@ -11,6 +11,8 @@ export { CatScoreBoard } from './CatScoreBoard';
 export { CircleIconButton } from './CircleIconButton';
 export { Card } from './Card';
 export { ChipGroup } from './ChipGroup';
+export { AnchoredOptions } from './DropdownOptionList';
+export type { Anchor, Option } from './DropdownOptionList';
 export type { ChipOption } from './ChipGroup';
 export { IconBubble } from './IconBubble';
 export { ProgressBar } from './ProgressBar';

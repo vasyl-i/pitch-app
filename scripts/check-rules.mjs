@@ -70,7 +70,7 @@ const RULES = [
     test: (line) =>
       />\s*[A-Za-z][A-Za-z']+(?:[ ,.!?]+[A-Za-z']+)+[.!?]?\s*<\//.test(line) ||
       /\b(title|label|placeholder|subtitle|message|accessibilityLabel)="[A-Za-z][^"]*\s[^"]*"/.test(line),
-    message: 'UI copy in code: add a key to locales/{en,uk,pt} and use t()',
+    message: 'UI copy in code: add a key to locales/<lang>/ and use t()',
   },
   {
     id: 'import-direction',

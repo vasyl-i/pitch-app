@@ -3,10 +3,130 @@
 Limits: Google Play 500 characters per language, App Store 4000. Each text below
 fits Google Play, so the same copy goes to both stores. No emoji — App Store rejects them in What's New.
 
-Store locales: `en-US` (App Store `en-US`), `uk`, `pt-PT`.
+Store locales: the App Store codes in `STORE_LOCALES` (scripts/release/lib.mjs) — `en-US`, `es-ES`, `fr-FR`, `de-DE`, `it`, `pt-PT`, `pt-BR`, `nl-NL`, `pl`, `cs`, `ro`, `sv`, `da`, `no`, `tr`, `id`, `uk`. The Android script maps them to Play codes.
 
 Song titles stay in English in every locale (same rule as in the app).
 
+## 1.5.5
+
+### en-US
+
+What's new in 1.5.5
+
+• PitchGym now speaks 17 languages: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia and Українська.
+• Pick your language right from the Account tab.
+
+### es-ES
+
+Novedades de la 1.5.5
+
+• PitchGym ya habla 17 idiomas: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia y Українська.
+• Elige tu idioma directamente en la pestaña Cuenta.
+
+### fr-FR
+
+Nouveautés de la 1.5.5
+
+• PitchGym parle désormais 17 langues : English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia et Українська.
+• Choisissez votre langue directement depuis l'onglet Compte.
+
+### de-DE
+
+Neu in 1.5.5
+
+• PitchGym spricht jetzt 17 Sprachen: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia und Українська.
+• Wähle deine Sprache direkt im Tab Konto.
+
+### it
+
+Novità della 1.5.5
+
+• PitchGym ora parla 17 lingue: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia e Українська.
+• Scegli la tua lingua direttamente dalla scheda Account.
+
+### pt-PT
+
+Novidades na 1.5.5
+
+• O PitchGym já fala 17 línguas: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia e Українська.
+• Escolha a sua língua diretamente no separador Conta.
+
+### pt-BR
+
+Novidades da 1.5.5
+
+• O PitchGym agora fala 17 idiomas: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia e Українська.
+• Escolha seu idioma direto na aba Conta.
+
+### nl-NL
+
+Nieuw in 1.5.5
+
+• PitchGym spreekt nu 17 talen: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia en Українська.
+• Kies je taal direct op het tabblad Account.
+
+### pl
+
+Nowości w 1.5.5
+
+• PitchGym mówi teraz w 17 językach: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia i Українська.
+• Wybierz język bezpośrednio na karcie Konto.
+
+### cs
+
+Novinky ve verzi 1.5.5
+
+• PitchGym teď mluví 17 jazyky: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia a Українська.
+• Jazyk si vyber přímo na kartě Účet.
+
+### ro
+
+Noutăți în 1.5.5
+
+• PitchGym vorbește acum 17 limbi: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia și Українська.
+• Alege limba direct din fila Cont.
+
+### sv
+
+Nytt i 1.5.5
+
+• PitchGym finns nu på 17 språk: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia och Українська.
+• Välj språk direkt på fliken Konto.
+
+### da
+
+Nyt i 1.5.5
+
+• PitchGym findes nu på 17 sprog: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia og Українська.
+• Vælg dit sprog direkte under fanen Konto.
+
+### no
+
+Nytt i 1.5.5
+
+• PitchGym finnes nå på 17 språk: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia og Українська.
+• Velg språk rett fra Konto-fanen.
+
+### tr
+
+1.5.5 sürümündeki yenilikler
+
+• PitchGym artık 17 dil konuşuyor: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia ve Українська.
+• Dilini doğrudan Hesap sekmesinden seç.
+
+### id
+
+Yang baru di 1.5.5
+
+• PitchGym kini tersedia dalam 17 bahasa: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia, dan Українська.
+• Pilih bahasamu langsung dari tab Akun.
+
+### uk
+
+Що нового у 1.5.5
+
+• PitchGym тепер розмовляє 17 мовами: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Polski, Čeština, Română, Svenska, Dansk, Norsk, Türkçe, Bahasa Indonesia та Українська.
+• Обирайте мову просто у вкладці «Профіль».
 ## 1.5.4
 
 ### en-US

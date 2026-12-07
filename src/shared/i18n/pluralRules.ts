@@ -1,5 +1,5 @@
 /**
- * Plural categories for the app's three languages, and — when the JS engine's
+ * Plural categories for the app's languages, and — when the JS engine's
  * own `Intl.PluralRules` can't be trusted — a stand-in for it.
  *
  * i18next picks `_one/_few/_many/_other` through `Intl.PluralRules`. When the
@@ -13,7 +13,21 @@
 
 export type PluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 
-const RULES: Record<string, { categories: PluralCategory[]; select: (n: number) => PluralCategory }> = {
+type Rule = { categories: PluralCategory[]; select: (n: number) => PluralCategory };
+
+const isMillions = (n: number) => Number.isInteger(n) && n !== 0 && n % 1_000_000 === 0;
+
+const ONE_OTHER: Rule = { categories: ['one', 'other'], select: (n) => (n === 1 ? 'one' : 'other') };
+const MANY_ONE_IS_1: Rule = {
+  categories: ['many', 'one', 'other'],
+  select: (n) => (n === 1 ? 'one' : isMillions(n) ? 'many' : 'other'),
+};
+const MANY_ONE_IS_0_OR_1: Rule = {
+  categories: ['many', 'one', 'other'],
+  select: (n) => (n === 0 || n === 1 ? 'one' : isMillions(n) ? 'many' : 'other'),
+};
+
+const RULES: Record<string, Rule> = {
   en: {
     categories: ['one', 'other'],
     select: (n) => (n === 1 ? 'one' : 'other'),
@@ -38,14 +52,62 @@ const RULES: Record<string, { categories: PluralCategory[]; select: (n: number) 
       return 'other';
     },
   },
+  // Spanish / Italian: 1 is `one`, whole millions are `many`
+  es: MANY_ONE_IS_1,
+  it: MANY_ONE_IS_1,
+  // French / Brazilian Portuguese: 0 and 1 are `one`, whole millions are `many`
+  fr: MANY_ONE_IS_0_OR_1,
+  'pt-br': MANY_ONE_IS_0_OR_1,
+  // one = 1, other = everything else
+  de: ONE_OTHER,
+  nl: ONE_OTHER,
+  sv: ONE_OTHER,
+  da: ONE_OTHER,
+  nb: ONE_OTHER,
+  tr: ONE_OTHER,
+  // Indonesian has no plural forms
+  id: {
+    categories: ['other'],
+    select: () => 'other',
+  },
+  pl: {
+    categories: ['few', 'many', 'one', 'other'],
+    select(n) {
+      if (!Number.isInteger(n)) return 'other';
+      if (n === 1) return 'one';
+      const m10 = n % 10;
+      const m100 = n % 100;
+      return m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'few' : 'many';
+    },
+  },
+  cs: {
+    categories: ['few', 'many', 'one', 'other'],
+    select(n) {
+      if (!Number.isInteger(n)) return 'many';
+      if (n === 1) return 'one';
+      return n >= 2 && n <= 4 ? 'few' : 'other';
+    },
+  },
+  ro: {
+    categories: ['few', 'one', 'other'],
+    select(n) {
+      if (n === 1) return 'one';
+      const m100 = n % 100;
+      return n === 0 || (n !== 1 && m100 >= 1 && m100 <= 19) ? 'few' : 'other';
+    },
+  },
 };
 
-/** the category of `n` in `language` (`en`, `uk`, `pt`) */
+/** the category of `n` in `language` (`en`, `uk`, `pt`, `pt-br`, `es`, …) */
 export function pluralCategory(language: string, n: number): PluralCategory {
   return (RULES[language] ?? RULES.en).select(Math.abs(n));
 }
 
-const languageOf = (locales?: string | readonly string[]) => (Array.isArray(locales) ? locales[0] : (locales as string | undefined) ?? 'en').toLowerCase().split(/[-_]/)[0];
+/** the `RULES` key for a locale: its first subtag, except Brazilian Portuguese (`pt-br`) */
+function languageOf(locales?: string | readonly string[]): string {
+  const tag = (Array.isArray(locales) ? locales[0] : (locales as string | undefined) ?? 'en').toLowerCase();
+  return /^pt[-_]br\b/.test(tag) ? 'pt-br' : tag.split(/[-_]/)[0];
+}
 
 /** what the engine must get right for a language before we trust it */
 const PROBES: [string, number, PluralCategory][] = [
@@ -53,6 +115,12 @@ const PROBES: [string, number, PluralCategory][] = [
   ['uk', 3, 'few'],
   ['uk', 5, 'many'],
   ['pt-PT', 1, 'one'],
+  ['pt-BR', 0, 'one'],
+  ['fr', 0, 'one'],
+  ['pl', 3, 'few'],
+  ['pl', 5, 'many'],
+  ['cs', 3, 'few'],
+  ['ro', 0, 'few'],
 ];
 
 function engineIsTrustworthy(): boolean {
@@ -63,7 +131,7 @@ function engineIsTrustworthy(): boolean {
   }
 }
 
-/** an `Intl.PluralRules` for en/uk/pt (cardinal); other languages go to the engine, or throw as an unsupported locale would */
+/** an `Intl.PluralRules` for the app's languages (cardinal); other languages go to the engine, or throw as an unsupported locale would */
 function makeShim(native: typeof Intl.PluralRules | undefined) {
   return class PluralRulesShim {
     private readonly language: string;

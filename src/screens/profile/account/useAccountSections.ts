@@ -4,8 +4,8 @@ import { useAuthStore } from '@/features/auth';
 import { GOAL_LABELS, usePreferencesStore } from '@/features/learning';
 import { SOUND_TYPE_LABELS, useSoundStore } from '@/shared/audio';
 import { midiToName } from '@/shared/lib/music';
-import { currentLanguage, formatTime, LANGUAGE_NAMES, t, useTranslation } from '@/shared/i18n';
-import { languageFlag, savedLanguage } from '@/shared/i18n/device';
+import { currentLanguage, formatTime, LANGUAGE_NAMES, isLanguage, SUPPORTED_LANGUAGES, t, useTranslation } from '@/shared/i18n';
+import { languageFlag, savedLanguage, setAppLanguage } from '@/shared/i18n/device';
 import type { ProfileScreenProps } from '@/app/navigation/types';
 import type { SettingsRowData } from './SettingsGroup';
 import { openFeedbackEmail, useAccountActions } from './useAccountActions';
@@ -103,7 +103,13 @@ export function useAccountSections(navigation: ProfileScreenProps<'ProfileHome'>
       subtitle: savedLanguage()
         ? language
         : pick(t('profile.languageSubtitle', { language }), t('profile.compact.languageSubtitle', { language })),
-      onPress: () => navigation.navigate('LanguageSettings'),
+      dropdown: {
+        options: SUPPORTED_LANGUAGES.map((value) => ({ value, label: `${languageFlag(value)}  ${LANGUAGE_NAMES[value]}` })),
+        selected: currentLanguage(),
+        onSelect: (value) => {
+          if (isLanguage(value)) setAppLanguage(value);
+        },
+      },
     },
   ];
 

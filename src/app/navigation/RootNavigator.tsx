@@ -12,7 +12,6 @@ import {
   ExerciseSettingsScreen,
   WeeklyPlanScreen,
   SoundSettingsScreen,
-  LanguageSettingsScreen,
   ReminderSettingsScreen,
 } from '@/screens/profile';
 import { EarSessionScreen, PracticeCompleteScreen } from '@/screens/session';
@@ -88,7 +87,6 @@ export function RootNavigator() {
       <RootStack.Screen name="ExerciseSettings" component={ExerciseSettingsScreen} />
       <RootStack.Screen name="WeeklyPlan" component={WeeklyPlanScreen} />
       <RootStack.Screen name="SoundSettings" component={SoundSettingsScreen} />
-      <RootStack.Screen name="LanguageSettings" component={LanguageSettingsScreen} />
       <RootStack.Screen name="ManageSubscription" component={ManageSubscriptionScreen} />
       <RootStack.Screen name="VocalMonitor" component={VocalMonitorScreen} />
       <RootStack.Screen name="HissExercise" component={HissExerciseScreen} />

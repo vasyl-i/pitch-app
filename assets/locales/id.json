@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym mendengarkan saat kamu bernyanyi untuk menunjukkan nada yang kamu capai. Audio tidak pernah meninggalkan perangkatmu.",
+    "NSPhotoLibraryUsageDescription": "PitchGym menggunakan pustaka fotomu hanya untuk membagikan atau menyimpan gambar kemajuanmu yang kamu pilih untuk dibagikan.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym menyimpan gambar kemajuanmu ke pustaka fotomu saat kamu memilih untuk membagikannya."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

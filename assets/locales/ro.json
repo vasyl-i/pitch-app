@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym te ascultă în timp ce cânți, ca să-ți arate ce notă ai atins. Sunetul nu părăsește niciodată dispozitivul tău.",
+    "NSPhotoLibraryUsageDescription": "PitchGym folosește biblioteca ta foto doar pentru a partaja sau a salva imaginile cu progresul tău pe care alegi să le partajezi.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym salvează imaginile cu progresul tău în biblioteca ta foto când alegi să le partajezi."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

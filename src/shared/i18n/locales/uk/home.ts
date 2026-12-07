@@ -7,7 +7,6 @@ export const home: LocaleShape<typeof en> = {
     title: 'Вокальний монітор',
     subtitle: 'Дивіться на точність і стабільність',
   },
-  trialEndsTomorrow: 'Пробний період завершується завтра',
   practice: 'Практика',
   shine: {
     title: 'Знайди. Влучи. Сяй!',

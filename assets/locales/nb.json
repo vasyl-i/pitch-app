@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym lytter mens du synger, for å vise deg hvilken tone du treffer. Lyden forlater aldri enheten din.",
+    "NSPhotoLibraryUsageDescription": "PitchGym bruker bildebiblioteket ditt bare til å dele eller lagre bilder av fremgangen din som du velger å dele.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym lagrer bilder av fremgangen din i bildebiblioteket ditt når du velger å dele dem."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

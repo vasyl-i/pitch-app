@@ -54,7 +54,5 @@ export function usePremiumBanner(source: PaywallSource) {
     title,
     subtitle,
     onPress,
-    openManage,
-    trialEnding: premium.trialDaysLeft !== null && premium.trialDaysLeft <= 1,
   };
 }

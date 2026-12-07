@@ -7,7 +7,6 @@ export const home: PtLocaleShape<typeof en> = {
     title: 'Veja a sua voz ao vivo',
     subtitle: 'Cante à vontade e veja cada nota',
   },
-  trialEndsTomorrow: 'O período experimental termina amanhã',
   practice: 'Praticar',
   shine: {
     title: 'Encontre. Acerte. Brilhe!',

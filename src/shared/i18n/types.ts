@@ -4,7 +4,9 @@
  * extra CLDR plural forms for every `<key>_other` pluralised key.
  *
  * `Extra` is the forms the language adds beyond English's `one` / `other`:
- * Ukrainian `few` / `many` (the default), European Portuguese `many`.
+ * Ukrainian / Polish / Czech `few` + `many` (the default), Spanish / French /
+ * Italian / Portuguese `many`, Romanian `few`, none for de / nl / sv / da / nb /
+ * tr / id (their `one` / `other` forms are English's).
  */
 type PluralBase<K> = K extends `${infer B}_other` ? B : never;
 
@@ -16,6 +18,15 @@ export type LocaleShape<T, Extra extends string = 'few' | 'many'> = {
 
 /** Portuguese catalog shape: CLDR `pt-PT` adds `many` (millions) to `one` / `other`. */
 export type PtLocaleShape<T> = LocaleShape<T, 'many'>;
+
+/** es / fr / it / pt-BR: `many` (millions) on top of `one` / `other`. */
+export type ManyLocaleShape<T> = LocaleShape<T, 'many'>;
+
+/** de / nl / sv / da / nb / tr / id: no plural forms beyond English's (`never` adds no keys). */
+export type SimpleLocaleShape<T> = LocaleShape<T, never>;
+
+/** ro: `few` on top of `one` / `other`. */
+export type FewLocaleShape<T> = LocaleShape<T, 'few'>;
 
 /** Overlay for domain content keyed by stable id (see `content.ts`). */
 export type ContentOverlay = Record<string, Record<string, Record<string, string>>>;

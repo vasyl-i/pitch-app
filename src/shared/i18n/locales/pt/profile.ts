@@ -67,9 +67,6 @@ export const profile: PtLocaleShape<typeof en> = {
     logOutGuest: 'Está como convidado',
     deleteAccountSubtitle: 'Remover a conta e os dados',
   },
-  languageSettings: {
-    appLanguage: 'Idioma da aplicação',
-  },
   soundSettings: {
     bluetooth: {
       title: 'Atraso dos auscultadores Bluetooth',

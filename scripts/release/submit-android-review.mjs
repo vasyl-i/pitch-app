@@ -24,7 +24,7 @@
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { request } from 'node:https';
 import { sign } from 'node:crypto';
-import { appVersion, argValue, confirm, fail, fetchWithRetry, readReleaseNotes } from './lib.mjs';
+import { appVersion, argValue, confirm, fail, fetchWithRetry, playLocale, readReleaseNotes } from './lib.mjs';
 
 const PACKAGE = JSON.parse(readFileSync('app.json', 'utf8')).expo.android.package;
 const SERVICE_ACCOUNT_PATH = process.env.PITCHGYM_PLAY_KEY_PATH ?? './play-store-service-account.json';
@@ -147,7 +147,8 @@ function uploadBundle(editId) {
 async function main() {
   const version = appVersion();
   console.log(`Google Play review submission — PitchGym ${version}${DRY_RUN ? ' (dry run)' : ''}\n`);
-  const notes = readReleaseNotes(version);
+  // WHATS_NEW.md uses App Store codes; Play has its own (it → it-IT, no → no-NO, …)
+  const notes = Object.fromEntries(Object.entries(readReleaseNotes(version)).map(([l, text]) => [playLocale(l), text]));
 
   bearer = await accessToken();
   const edit = await api('POST', `${API}/edits`);

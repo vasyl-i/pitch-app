@@ -1,0 +1,123 @@
+{
+  "_screens": ["welcome", "exercise", "home", "lowest", "exercises"],
+  "_note": "Store screenshot headlines, two lines each (\\n). Keys are app language codes; storeLocale is the App Store Connect folder name.",
+  "en": { "storeLocale": "en-US", "lines": [
+    "Sing in tune\nwith confidence.",
+    "Real-time pitch feedback\nas you sing.",
+    "Track how your singing\nimproves over time.",
+    "Personalized to your range.\nSafe to practice.",
+    "Train your ear.\nHit notes accurately."
+  ] },
+  "uk": { "storeLocale": "uk", "lines": [
+    "Співай чисто\nта впевнено.",
+    "Миттєва оцінка висоти\nпід час співу.",
+    "Стеж, як твій спів\nстає кращим.",
+    "Під твій діапазон.\nБезпечно для голосу.",
+    "Тренуй слух.\nПопадай у ноти."
+  ] },
+  "pt": { "storeLocale": "pt-PT", "lines": [
+    "Cante afinado\ncom confiança.",
+    "Afinação em tempo real\nenquanto canta.",
+    "Veja a sua voz\nmelhorar com o tempo.",
+    "Ajustado à sua tessitura.\nSeguro para treinar.",
+    "Treine o ouvido.\nAcerte nas notas."
+  ] },
+  "ptBR": { "storeLocale": "pt-BR", "lines": [
+    "Cante afinado\ncom confiança.",
+    "Afinação em tempo real\nenquanto você canta.",
+    "Veja sua voz\nmelhorar com o tempo.",
+    "Feito para sua extensão.\nSeguro para treinar.",
+    "Treine o ouvido.\nAcerte as notas."
+  ] },
+  "es": { "storeLocale": "es-ES", "lines": [
+    "Canta afinado\ncon confianza.",
+    "Afinación en tiempo real\nmientras cantas.",
+    "Mira cómo mejora\ntu voz con el tiempo.",
+    "Adaptado a tu rango.\nSeguro para tu voz.",
+    "Entrena el oído.\nDa en cada nota."
+  ] },
+  "fr": { "storeLocale": "fr-FR", "lines": [
+    "Chante juste\navec assurance.",
+    "Ta justesse en direct\npendant que tu chantes.",
+    "Vois ta voix\nprogresser.",
+    "Adapté à ta tessiture.\nSans forcer ta voix.",
+    "Entraîne ton oreille.\nVise la note juste."
+  ] },
+  "de": { "storeLocale": "de-DE", "lines": [
+    "Sing sauber\nund selbstbewusst.",
+    "Tonhöhe in Echtzeit\nbeim Singen.",
+    "Sieh, wie dein Gesang\nbesser wird.",
+    "Passend zu deinem Umfang.\nSchonend für die Stimme.",
+    "Trainiere dein Gehör.\nTriff jeden Ton."
+  ] },
+  "it": { "storeLocale": "it", "lines": [
+    "Canta intonato\ncon sicurezza.",
+    "Intonazione in tempo reale\nmentre canti.",
+    "Guarda la tua voce\nmigliorare.",
+    "Su misura per la tua estensione.\nSicuro per la voce.",
+    "Allena l'orecchio.\nPrendi ogni nota."
+  ] },
+  "nl": { "storeLocale": "nl-NL", "lines": [
+    "Zing zuiver\nmet zelfvertrouwen.",
+    "Live feedback op toonhoogte\nterwijl je zingt.",
+    "Zie hoe je zang\nbeter wordt.",
+    "Afgestemd op je bereik.\nVeilig oefenen.",
+    "Train je gehoor.\nRaak elke noot."
+  ] },
+  "pl": { "storeLocale": "pl", "lines": [
+    "Śpiewaj czysto\ni pewnie.",
+    "Wysokość dźwięku na żywo\npodczas śpiewu.",
+    "Zobacz, jak twój śpiew\nsię poprawia.",
+    "Dopasowane do twojej skali.\nBezpieczne dla głosu.",
+    "Ćwicz słuch.\nTrafiaj w dźwięki."
+  ] },
+  "cs": { "storeLocale": "cs", "lines": [
+    "Zpívej čistě\na s jistotou.",
+    "Výška tónu živě\nběhem zpěvu.",
+    "Sleduj, jak se tvůj zpěv\nzlepšuje.",
+    "Podle tvého rozsahu.\nŠetrné k hlasu.",
+    "Trénuj sluch.\nTrefuj tóny."
+  ] },
+  "ro": { "storeLocale": "ro", "lines": [
+    "Cântă afinat\ncu încredere.",
+    "Feedback în timp real\ncât timp cânți.",
+    "Vezi cum vocea ta\nse îmbunătățește.",
+    "Adaptat vocii tale.\nSigur pentru exercițiu.",
+    "Antrenează-ți urechea.\nNimerește fiecare notă."
+  ] },
+  "sv": { "storeLocale": "sv", "lines": [
+    "Sjung rent\nmed självförtroende.",
+    "Tonhöjd i realtid\nmedan du sjunger.",
+    "Se hur din sång\nblir bättre.",
+    "Anpassat efter ditt omfång.\nSkonsamt för rösten.",
+    "Träna örat.\nTräffa varje ton."
+  ] },
+  "da": { "storeLocale": "da", "lines": [
+    "Syng rent\nmed selvtillid.",
+    "Tonehøjde i realtid\nmens du synger.",
+    "Se din sang\nblive bedre.",
+    "Tilpasset dit toneomfang.\nSkånsomt for stemmen.",
+    "Træn dit øre.\nRam hver tone."
+  ] },
+  "nb": { "storeLocale": "no", "lines": [
+    "Syng rent\nmed selvtillit.",
+    "Tonehøyde i sanntid\nmens du synger.",
+    "Se sangen din\nbli bedre.",
+    "Tilpasset ditt toneomfang.\nSkånsomt for stemmen.",
+    "Tren øret.\nTreff hver tone."
+  ] },
+  "tr": { "storeLocale": "tr", "lines": [
+    "Doğru notada,\nkendinden emin söyle.",
+    "Şarkı söylerken\nanında ses analizi.",
+    "Sesinin nasıl\ngeliştiğini gör.",
+    "Ses aralığına göre.\nSesin için güvenli.",
+    "Kulağını eğit.\nHer notayı tuttur."
+  ] },
+  "id": { "storeLocale": "id", "lines": [
+    "Bernyanyi tepat nada\ndengan percaya diri.",
+    "Umpan balik nada langsung\nsaat kamu bernyanyi.",
+    "Lihat suaramu\nmakin bagus.",
+    "Sesuai rentang suaramu.\nAman untuk berlatih.",
+    "Latih telingamu.\nTepat di setiap nada."
+  ] }
+}

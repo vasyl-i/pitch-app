@@ -4,7 +4,6 @@ export const home = {
     title: 'See your voice live',
     subtitle: 'Sing freely and watch every note',
   },
-  trialEndsTomorrow: 'Trial ends tomorrow',
   practice: 'Practice',
   shine: {
     title: 'Find. Hit. Shine!',

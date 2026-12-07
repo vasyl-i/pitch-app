@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym, söylediğin notayı sana göstermek için şarkı söylerken seni dinler. Ses hiçbir zaman cihazından çıkmaz.",
+    "NSPhotoLibraryUsageDescription": "PitchGym fotoğraf kitaplığını yalnızca paylaşmayı seçtiğin ilerleme görsellerini paylaşmak veya kaydetmek için kullanır.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym, paylaşmayı seçtiğinde ilerleme görsellerini fotoğraf kitaplığına kaydeder."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

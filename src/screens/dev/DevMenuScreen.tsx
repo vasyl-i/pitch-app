@@ -69,7 +69,6 @@ const SCREENS: ScreenEntry[] = [
   { label: '🎛️ Exercise Settings', onPress: (n) => n.navigate('ExerciseSettings') },
   { label: '📅 Coming up', onPress: (n) => n.navigate('WeeklyPlan') },
   { label: '🔊 Sound Settings', onPress: (n) => n.navigate('SoundSettings') },
-  { label: '🌐 Language Settings', onPress: (n) => n.navigate('LanguageSettings') },
   { label: '💳 Manage Subscription', onPress: (n) => n.navigate('ManageSubscription') },
   { label: '🎤 Vocal Range Settings', onPress: (n) => n.navigate('VocalRangeSettings') },
   { label: '🔑 Change Password', onPress: (n) => n.navigate('NewPassword', { requireOldPassword: true }) },

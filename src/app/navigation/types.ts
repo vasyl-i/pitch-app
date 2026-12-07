@@ -129,7 +129,6 @@ export type RootStackParamList = {
   ExerciseSettings: undefined;
   WeeklyPlan: undefined;
   SoundSettings: undefined;
-  LanguageSettings: undefined;
   ManageSubscription: undefined;
   VocalMonitor: undefined;
   /** `intro: false` skips the explanation and starts listening at once (a library row tap) */

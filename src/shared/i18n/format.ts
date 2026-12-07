@@ -1,7 +1,25 @@
-import { currentLanguage, t } from './i18n';
+import { currentLanguage, t, type Language } from './i18n';
 
 /** BCP-47 tag for `Intl` APIs matching the active app language. */
-const INTL_LOCALES = { en: 'en-US', uk: 'uk-UA', pt: 'pt-PT' } as const;
+const INTL_LOCALES = {
+  en: 'en-US',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  it: 'it-IT',
+  pt: 'pt-PT',
+  ptBR: 'pt-BR',
+  nl: 'nl-NL',
+  pl: 'pl-PL',
+  cs: 'cs-CZ',
+  ro: 'ro-RO',
+  sv: 'sv-SE',
+  da: 'da-DK',
+  nb: 'nb-NO',
+  tr: 'tr-TR',
+  id: 'id-ID',
+  uk: 'uk-UA',
+} as const satisfies Record<Language, string>;
 
 export function intlLocale(): string {
   return INTL_LOCALES[currentLanguage()];
@@ -16,7 +34,7 @@ export function formatApproxDuration(seconds: number): string {
   return t('common.approxMinutes', { count: Math.max(1, Math.round(seconds / 60)) });
 }
 
-/** "7 PM" in English, "19" in Ukrainian and Portuguese (24-hour clock). */
+/** "7 PM" in English, "19" in every other language (24-hour clock). */
 export function formatHour(hour: number): string {
   const d = new Date(2000, 0, 1, hour, 0, 0, 0);
   return new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric' }).format(d);
@@ -77,7 +95,7 @@ const UK_SYLLABLES: Record<string, string> = {
   Oh: 'О',
 };
 
-/** Portuguese solfège (Dó Ré Mi…) and sung vowels. */
+/** Portuguese solfège (Dó Ré Mi…) and sung vowels, shared by European and Brazilian. */
 const PT_SYLLABLES: Record<string, string> = {
   Do: 'Dó',
   Re: 'Ré',
@@ -91,9 +109,50 @@ const PT_SYLLABLES: Record<string, string> = {
   Oh: 'Ó',
 };
 
-const SYLLABLES = { en: {}, uk: UK_SYLLABLES, pt: PT_SYLLABLES } as const satisfies Record<string, Record<string, string>>;
+/** Spanish solfège (Do Re Mi Fa Sol La Si) and sung vowels. */
+const ES_SYLLABLES: Record<string, string> = {
+  Ti: 'Si',
+  Ah: 'A',
+  Ooh: 'U',
+  Ee: 'I',
+  Eh: 'E',
+  Oh: 'O',
+};
+
+/** Italian solfège (Do Re Mi Fa Sol La Si) and sung vowels. */
+const IT_SYLLABLES: Record<string, string> = ES_SYLLABLES;
+
+/** French solfège (Do Ré Mi Fa Sol La Si) and sung vowels. */
+const FR_SYLLABLES: Record<string, string> = {
+  Re: 'Ré',
+  Ti: 'Si',
+  Ooh: 'Ou',
+  Ee: 'I',
+  Eh: 'É',
+};
+
+/** Languages without a solfège table keep English letters / syllables. */
+const SYLLABLES: Record<Language, Record<string, string>> = {
+  en: {},
+  es: ES_SYLLABLES,
+  fr: FR_SYLLABLES,
+  de: {},
+  it: IT_SYLLABLES,
+  pt: PT_SYLLABLES,
+  ptBR: PT_SYLLABLES,
+  nl: {},
+  pl: {},
+  cs: {},
+  ro: {},
+  sv: {},
+  da: {},
+  nb: {},
+  tr: {},
+  id: {},
+  uk: UK_SYLLABLES,
+};
 
 export function formatLyric(lyric: string): string {
-  const table: Record<string, string> = SYLLABLES[currentLanguage()];
+  const table = SYLLABLES[currentLanguage()];
   return table[lyric] ?? lyric;
 }

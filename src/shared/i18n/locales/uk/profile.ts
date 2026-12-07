@@ -68,9 +68,6 @@ export const profile: LocaleShape<typeof en> = {
     logOutGuest: 'Ви увійшли як гість',
     deleteAccountSubtitle: 'Видалити акаунт і всі дані',
   },
-  languageSettings: {
-    appLanguage: 'Мова застосунку',
-  },
   soundSettings: {
     bluetooth: {
       title: 'Затримка Bluetooth-навушників',

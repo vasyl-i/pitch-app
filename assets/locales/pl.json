@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym słucha, gdy śpiewasz, żeby pokazać Ci, jaką nutę wydajesz. Dźwięk nigdy nie opuszcza Twojego urządzenia.",
+    "NSPhotoLibraryUsageDescription": "PitchGym korzysta z Twojej biblioteki zdjęć tylko do udostępniania lub zapisywania obrazów Twoich postępów, które chcesz udostępnić.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym zapisuje obrazy Twoich postępów w Twojej bibliotece zdjęć, gdy zdecydujesz się je udostępnić."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

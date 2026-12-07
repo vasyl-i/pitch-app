@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, radii, spacing } from '@/shared/theme';
 import { AppText } from './AppText';
 import { formatHour, useTranslation } from '@/shared/i18n';
 
-import { OptionList, type Anchor, type Option } from './DropdownOptionList';
+import { AnchoredOptions, type Anchor, type Option } from './DropdownOptionList';
 
 function hourOptions(): Option[] {
   return Array.from({ length: 24 }, (_, h) => ({ value: h, label: formatHour(h) }));
@@ -65,7 +65,6 @@ function Dropdown({ options, selected, onSelect, accessibilityLabel }: {
   onSelect: (value: number) => void;
   accessibilityLabel: string;
 }) {
-  const { t } = useTranslation();
   const fieldRef = useRef<View>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === selected));
@@ -89,21 +88,7 @@ function Dropdown({ options, selected, onSelect, accessibilityLabel }: {
         <Ionicons name={anchor ? 'chevron-up' : 'chevron-down'} size={18} color={palette.textSecondary} />
       </Pressable>
 
-      <Modal visible={anchor != null} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t('common.close')} />
-        {anchor && (
-          <OptionList
-            anchor={anchor}
-            options={options}
-            selected={selected}
-            selectedIndex={selectedIndex}
-            onSelect={(value) => {
-              onSelect(value);
-              close();
-            }}
-          />
-        )}
-      </Modal>
+      <AnchoredOptions anchor={anchor} options={options} selected={selected} onSelect={onSelect} onClose={close} />
     </>
   );
 }

@@ -4,6 +4,20 @@ import { changeLanguage, i18n, resolveLanguage } from '../i18n';
 import { en } from '../locales/en';
 import { uk, ukContent } from '../locales/uk';
 import { pt, ptContent } from '../locales/pt';
+import { es, esContent } from '../locales/es';
+import { fr, frContent } from '../locales/fr';
+import { de, deContent } from '../locales/de';
+import { it, itContent } from '../locales/it';
+import { nl, nlContent } from '../locales/nl';
+import { pl, plContent } from '../locales/pl';
+import { tr, trContent } from '../locales/tr';
+import { sv, svContent } from '../locales/sv';
+import { da, daContent } from '../locales/da';
+import { nb, nbContent } from '../locales/nb';
+import { cs, csContent } from '../locales/cs';
+import { ro, roContent } from '../locales/ro';
+import { id, idContent } from '../locales/id';
+import { ptBR, ptBRContent } from '../locales/ptBR';
 import type { ContentOverlay } from '../types';
 import { exercises, isSong } from '../../../entities/exercise/library';
 import { EXERCISE_CATEGORIES } from '../../../entities/exercise/categories';
@@ -35,14 +49,33 @@ const placeholders = (values: string[]) =>
 const CATALOGS: [string, Tree, ContentOverlay][] = [
   ['uk', uk as unknown as Tree, ukContent],
   ['pt', pt as unknown as Tree, ptContent],
+  ['es', es as unknown as Tree, esContent],
+  ['fr', fr as unknown as Tree, frContent],
+  ['de', de as unknown as Tree, deContent],
+  ['it', it as unknown as Tree, itContent],
+  ['nl', nl as unknown as Tree, nlContent],
+  ['pl', pl as unknown as Tree, plContent],
+  ['tr', tr as unknown as Tree, trContent],
+  ['sv', sv as unknown as Tree, svContent],
+  ['da', da as unknown as Tree, daContent],
+  ['nb', nb as unknown as Tree, nbContent],
+  ['cs', cs as unknown as Tree, csContent],
+  ['ro', ro as unknown as Tree, roContent],
+  ['id', id as unknown as Tree, idContent],
+  ['ptBR', ptBR as unknown as Tree, ptBRContent],
 ];
 
-test('phone language decides: Ukrainian for uk, Portuguese for pt, English for everything else', () => {
+test('phone language decides: the same language when supported, English otherwise', () => {
   assert.equal(resolveLanguage('uk'), 'uk');
   assert.equal(resolveLanguage('UK'), 'uk');
   assert.equal(resolveLanguage('pt'), 'pt');
+  assert.equal(resolveLanguage('pt', 'PT'), 'pt');
+  assert.equal(resolveLanguage('pt', 'BR'), 'ptBR');
+  assert.equal(resolveLanguage('ptBR'), 'en');
   assert.equal(resolveLanguage('en'), 'en');
-  assert.equal(resolveLanguage('pl'), 'en');
+  assert.equal(resolveLanguage('pl'), 'pl');
+  assert.equal(resolveLanguage('no'), 'nb');
+  assert.equal(resolveLanguage('nn'), 'nb');
   assert.equal(resolveLanguage('ru'), 'en');
   assert.equal(resolveLanguage(null), 'en');
   assert.equal(resolveLanguage(undefined), 'en');
@@ -65,9 +98,11 @@ for (const [lang, catalog] of CATALOGS) {
 }
 
 test('Portuguese copy avoids ª / º — Satoshi has no glyphs for them', () => {
-  const strings = [...leaves(pt as unknown as Tree).values()].flat();
-  const content = Object.values(ptContent).flatMap((g) => Object.values(g).flatMap((f) => Object.values(f)));
-  for (const s of [...strings, ...content]) assert.ok(!/[ªº]/.test(s), `ª/º in pt copy: ${s}`);
+  for (const [lang, catalog, overlay] of CATALOGS.filter(([l]) => l === 'pt' || l === 'ptBR')) {
+    const strings = [...leaves(catalog).values()].flat();
+    const content = Object.values(overlay).flatMap((g) => Object.values(g).flatMap((f) => Object.values(f)));
+    for (const s of [...strings, ...content]) assert.ok(!/[ªº]/.test(s), `ª/º in ${lang} copy: ${s}`);
+  }
 });
 
 test('every piece of domain content has a translated overlay', () => {
@@ -126,6 +161,11 @@ test('content and plurals follow the active language', async () => {
     assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 1 }), '1 exercício');
     // European Portuguese: zero is plural (Brazilian `pt` rules would say "0 exercício")
     assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 0 }), '0 exercícios');
+    assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 5 }), '5 exercícios');
+
+    // Brazilian Portuguese: zero is singular
+    await changeLanguage('ptBR');
+    assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 0 }), '0 exercício');
     assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 5 }), '5 exercícios');
   } finally {
     await i18n.changeLanguage('en');

@@ -1,30 +1,67 @@
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { palette, radii, spacing } from '@/shared/theme';
+import { useTranslation } from '@/shared/i18n';
 import { AppText } from './AppText';
 
-export type Option = { value: number; label: string };
+export type Option<V extends string | number = number> = { value: V; label: string };
 export type Anchor = { x: number; y: number; width: number; height: number };
 
 export const ROW_HEIGHT = 44;
-const MAX_VISIBLE_ROWS = 5;
+const DEFAULT_VISIBLE_ROWS = 5;
 const LIST_GAP = 6;
 
+/**
+ * A dropdown opened over the screen at `anchor` (from `measureInWindow` on
+ * the field or row that opened it); `null` keeps it closed. Tapping outside
+ * closes it, picking an option selects and closes.
+ */
+export function AnchoredOptions<V extends string | number>({ anchor, options, selected, onSelect, onClose, maxVisibleRows }: {
+  anchor: Anchor | null;
+  options: Option<V>[];
+  selected: V;
+  onSelect: (value: V) => void;
+  onClose: () => void;
+  maxVisibleRows?: number;
+}) {
+  const { t } = useTranslation();
+  const selectedIndex = Math.max(0, options.findIndex((o) => o.value === selected));
+  return (
+    <Modal visible={anchor != null} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('common.close')} />
+      {anchor && (
+        <OptionList
+          anchor={anchor}
+          options={options}
+          selected={selected}
+          selectedIndex={selectedIndex}
+          maxVisibleRows={maxVisibleRows}
+          onSelect={(value) => {
+            onSelect(value);
+            onClose();
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
+
 /** the open dropdown: a list anchored under its field (or above, when there isn't room), scrolled to the selection */
-export function OptionList({ anchor, options, selected, selectedIndex, onSelect }: {
+export function OptionList<V extends string | number>({ anchor, options, selected, selectedIndex, onSelect, maxVisibleRows = DEFAULT_VISIBLE_ROWS }: {
   anchor: Anchor;
-  options: Option[];
-  selected: number;
+  options: Option<V>[];
+  selected: V;
   selectedIndex: number;
-  onSelect: (value: number) => void;
+  onSelect: (value: V) => void;
+  maxVisibleRows?: number;
 }) {
   const { height: windowHeight } = useWindowDimensions();
-  const listHeight = Math.min(options.length, MAX_VISIBLE_ROWS) * ROW_HEIGHT;
+  const listHeight = Math.min(options.length, maxVisibleRows) * ROW_HEIGHT;
   // below the field, or above it when there isn't room
   const fitsBelow = anchor.y + anchor.height + LIST_GAP + listHeight <= windowHeight - spacing.xl;
   const top = fitsBelow ? anchor.y + anchor.height + LIST_GAP : anchor.y - LIST_GAP - listHeight;
   // the selection starts mid-list
-  const initialOffset = Math.max(0, (selectedIndex - Math.floor(MAX_VISIBLE_ROWS / 2)) * ROW_HEIGHT);
+  const initialOffset = Math.max(0, (selectedIndex - Math.floor(maxVisibleRows / 2)) * ROW_HEIGHT);
 
   return (
     <View style={[styles.list, { top, left: anchor.x, width: anchor.width, height: listHeight }]}>
@@ -37,7 +74,7 @@ export function OptionList({ anchor, options, selected, selectedIndex, onSelect 
   );
 }
 
-export function OptionRow({ option, selected, onPress }: { option: Option; selected: boolean; onPress: () => void }) {
+export function OptionRow<V extends string | number>({ option, selected, onPress }: { option: Option<V>; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"

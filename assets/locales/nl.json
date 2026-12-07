@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "PitchGym",
+    "NSMicrophoneUsageDescription": "PitchGym luistert mee terwijl je zingt om je te laten zien welke noot je zingt. De audio verlaat nooit je apparaat.",
+    "NSPhotoLibraryUsageDescription": "PitchGym gebruikt je fotobibliotheek alleen om afbeeldingen van je voortgang te delen of op te slaan die je wilt delen.",
+    "NSPhotoLibraryAddUsageDescription": "PitchGym slaat afbeeldingen van je voortgang op in je fotobibliotheek wanneer je ervoor kiest ze te delen."
+  },
+  "android": {
+    "app_name": "PitchGym"
+  }
+}

@@ -11,16 +11,16 @@ const LANGUAGE_KEY = 'settings.language';
  * code and node tests never touch the native modules.
  */
 export function deviceLanguage(): Language {
-  return resolveLanguage(getLocales()[0]?.languageCode);
+  const locale = getLocales()[0];
+  return resolveLanguage(locale?.languageCode, locale?.regionCode);
 }
 
 /** Regional flags that replace the default one for phones set to that region. */
 const REGIONAL_FLAGS: Partial<Record<Language, Record<string, string>>> = {
   en: { US: '🇺🇸' },
-  pt: { BR: '🇧🇷' },
 };
 
-/** The flag shown for a language — 🇺🇸 for English on US phones, 🇧🇷 for Portuguese on Brazilian ones. */
+/** The flag shown for a language — 🇺🇸 for English on US phones. */
 export function languageFlag(language: Language): string {
   const region = getLocales()[0]?.regionCode;
   return (region && REGIONAL_FLAGS[language]?.[region]) || LANGUAGE_FLAGS[language];
@@ -32,7 +32,7 @@ export function savedLanguage(): Language | null {
   return isLanguage(saved) ? saved : null;
 }
 
-/** The manual pick when there is one; otherwise the phone's language (Ukrainian / Portuguese, else English). */
+/** The manual pick when there is one; otherwise the phone's language (when supported, else English; Brazil → Brazilian Portuguese). */
 export function preferredLanguage(): Language {
   return savedLanguage() ?? deviceLanguage();
 }

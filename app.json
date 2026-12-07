@@ -2,7 +2,7 @@
   "expo": {
     "name": "PitchGym",
     "slug": "pitchgym",
-    "version": "1.5.4",
+    "version": "1.5.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -116,8 +116,22 @@
         {
           "supportedLocales": [
             "en",
-            "uk",
-            "pt-PT"
+            "es",
+            "fr",
+            "de",
+            "it",
+            "pt-PT",
+            "pt-BR",
+            "nl",
+            "pl",
+            "cs",
+            "ro",
+            "sv",
+            "da",
+            "nb",
+            "tr",
+            "id",
+            "uk"
           ]
         }
       ],
@@ -151,8 +165,22 @@
     "owner": "i_vasyl",
     "locales": {
       "en": "./assets/locales/en.json",
-      "uk": "./assets/locales/uk.json",
-      "pt-PT": "./assets/locales/pt.json"
+      "es": "./assets/locales/es.json",
+      "fr": "./assets/locales/fr.json",
+      "de": "./assets/locales/de.json",
+      "it": "./assets/locales/it.json",
+      "pt-PT": "./assets/locales/pt.json",
+      "pt-BR": "./assets/locales/pt-BR.json",
+      "nl": "./assets/locales/nl.json",
+      "pl": "./assets/locales/pl.json",
+      "cs": "./assets/locales/cs.json",
+      "ro": "./assets/locales/ro.json",
+      "sv": "./assets/locales/sv.json",
+      "da": "./assets/locales/da.json",
+      "nb": "./assets/locales/nb.json",
+      "tr": "./assets/locales/tr.json",
+      "id": "./assets/locales/id.json",
+      "uk": "./assets/locales/uk.json"
     }
   }
 }

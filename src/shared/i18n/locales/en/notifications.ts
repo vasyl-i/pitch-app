@@ -19,10 +19,6 @@ export const notifications = {
   },
   channel: {
     name: 'Practice reminders',
-    description: 'Daily practice reminders and trial updates',
-  },
-  trialEnding: {
-    title: 'Your free trial ends tomorrow',
-    body: 'Just a heads-up — your subscription will start tomorrow. You can manage it anytime in settings.',
+    description: 'Daily practice reminders',
   },
 } as const;

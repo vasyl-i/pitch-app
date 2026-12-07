@@ -39,7 +39,7 @@ const ANDROID_CHANNEL_ID = 'practice-reminders';
  * would replay the same copy forever, so each day gets its own one-shot
  * notification with its own message. The window is refilled on every app
  * launch (see `syncReminder`). iOS caps pending notifications at 64: two per
- * day plus the trial reminder must stay under that.
+ * day must stay under that.
  */
 const REMINDER_DAYS_AHEAD = 30;
 
@@ -333,40 +333,7 @@ export async function unregisterPushToken(userId: string): Promise<void> {
   }
 }
 
-/**
- * Schedule a one-time push notification for the day before a trial ends,
- * reminding the user that billing starts tomorrow. Silently no-ops if
- * the trial end date is in the past or permissions aren't granted.
- */
-export async function scheduleTrialEndingReminder(trialEndsAt: number): Promise<void> {
-  await cancelTrialEndingReminder();
-
-  // Fire at 10:00 AM the day before the trial ends
-  const fireAt = new Date(trialEndsAt);
-  fireAt.setDate(fireAt.getDate() - 1);
-  fireAt.setHours(10, 0, 0, 0);
-
-  if (fireAt.getTime() <= Date.now()) return;
-
-  const granted = await requestNotificationPermissions();
-  if (!granted) return;
-
-  await Notifications.scheduleNotificationAsync({
-    identifier: TRIAL_REMINDER_ID,
-    content: {
-      title: t('notifications.trialEnding.title'),
-      body: t('notifications.trialEnding.body'),
-      sound: true,
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: fireAt,
-      channelId: ANDROID_CHANNEL_ID,
-    },
-  });
-}
-
-/** Cancel any previously scheduled trial-ending reminder. */
+/** Cancel a trial-ending reminder scheduled by an older build (the reminder no longer exists). */
 export async function cancelTrialEndingReminder(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(TRIAL_REMINDER_ID);
 }
