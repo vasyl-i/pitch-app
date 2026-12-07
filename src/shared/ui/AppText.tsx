@@ -25,7 +25,11 @@ interface AppTextProps extends TextProps {
   color?: string;
   /** centre-aligned */
   center?: boolean;
-  /** gradient fade: true = force on, false = force off, undefined = auto (on for white text) */
+  /**
+   * gradient fade: true = force on, false = force off, undefined = auto (on for white text).
+   * Pass false on an AppText nested inside another text: the gradient is a
+   * MaskedView, and a view inside a Text crashes Fabric ("ComponentView … not found").
+   */
   gradient?: boolean;
 }
 

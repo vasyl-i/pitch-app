@@ -18,7 +18,8 @@ export function ResetPasswordSentScreen({ navigation, route }: AuthScreenProps<'
           <AppText variant="body" center>
             {t('auth.resetSent.sentTo')}
             {'\n'}
-            <AppText variant="body" color={palette.textPrimary}>
+            {/* nested in Text: no gradient, its MaskedView can't live inside a Text (Fabric aborts) */}
+            <AppText variant="body" color={palette.textPrimary} gradient={false}>
               {route.params.email}
             </AppText>
             {'\n'}
