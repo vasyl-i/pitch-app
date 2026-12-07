@@ -219,10 +219,12 @@ async function push() {
   const info = infos.find((i) => EDITABLE.has(state(i)));
   if (!info && !DRY_RUN) fail('No editable App Store app info (it appears once a version is being prepared).');
   const infoLocs = info ? (await asc.api('GET', `/appInfos/${info.id}/appInfoLocalizations`)).data : [];
-  const versionLocs = versionId ? (await asc.api('GET', `/appStoreVersions/${versionId}/appStoreVersionLocalizations`)).data : [];
+  const versionLocsOf = async () => (versionId ? (await asc.api('GET', `/appStoreVersions/${versionId}/appStoreVersionLocalizations`)).data : []);
   for (const locale of LOCALES) {
     const ios = listings[locale].ios;
     await upsert(asc, 'appInfoLocalizations', 'appInfo', info?.id, infoLocs, locale, pick(ios, ['name', 'subtitle', 'privacyPolicyUrl']));
+    // adding an app info language makes Apple add it to the version too, so read the list now
+    const versionLocs = await versionLocsOf();
     const locId = await upsert(asc, 'appStoreVersionLocalizations', 'appStoreVersion', versionId, versionLocs, locale,
       pick(ios, ['description', 'keywords', 'promotionalText', 'supportUrl', 'marketingUrl']));
     if (shots[locale].length && !DRY_RUN) await uploadAscScreenshots(asc, locId, shots[locale]);
