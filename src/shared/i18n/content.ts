@@ -19,8 +19,11 @@ export function localizeContent<T extends object>(
   for (const item of items) {
     const id = idOf(item);
     for (const field of fields) {
-      const english = item[field];
+      const english = englishText(item, field);
       if (typeof english !== 'string') continue;
+      let sources = ENGLISH.get(item);
+      if (!sources) ENGLISH.set(item, (sources = {}));
+      sources[field] = english;
       Object.defineProperty(item, field, {
         enumerable: true,
         configurable: true,
@@ -29,6 +32,19 @@ export function localizeContent<T extends object>(
     }
   }
   return items;
+}
+
+/** the English source of every field `localizeContent` swapped for a getter */
+const ENGLISH = new WeakMap<object, Record<string, string>>();
+
+/**
+ * A content field's English source text, not the current language's. Use it
+ * when copying a localized item's text into another table at module load:
+ * reading the field there would freeze whatever language was active then, and
+ * it would become the fallback (shown in English, which has no overlay).
+ */
+export function englishText<T extends object, K extends keyof T & string>(item: T, field: K): T[K] {
+  return (ENGLISH.get(item)?.[field] as T[K] | undefined) ?? item[field];
 }
 
 /** Same as `localizeContent` for a `Record<id, string>` lookup table. */

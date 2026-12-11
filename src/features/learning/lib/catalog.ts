@@ -16,7 +16,7 @@
 import { categoryMeta, categoryTier, type ExerciseCategory } from '../../../entities/exercise/categories';
 import { exercises as melodyLibrary, isSong, melodyById, offeredIn } from '../../../entities/exercise/library';
 import { rangeRunBaseId } from '../../../entities/exercise/rangeRun';
-import { localizeContent } from '../../../shared/i18n';
+import { englishText, localizeContent } from '../../../shared/i18n';
 import type { Activity, LessonRole, SkillId } from '../model/types';
 
 /**
@@ -251,7 +251,9 @@ export const MELODY_ACTIVITIES: Activity[] = melodyLibrary.map((e) => {
   return withMinutes({
     kind: 'melody',
     id: e.id,
-    title: e.title,
+    // the English source: `e.title` is already localized, and reading it here
+    // would freeze the language active at load as the fallback text
+    title: englishText(e, 'title'),
     // free vs. Premium is decided per category (songs and the scale/arpeggio
     // warm-ups are free; the advanced library is Premium)
     tier: categoryTier(e.category),

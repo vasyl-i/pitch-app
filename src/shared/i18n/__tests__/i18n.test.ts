@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { changeLanguage, i18n, resolveLanguage } from '../i18n';
+import { englishText, localizeContent } from '../content';
 import { en } from '../locales/en';
 import { uk, ukContent } from '../locales/uk';
 import { pt, ptContent } from '../locales/pt';
@@ -167,6 +168,22 @@ test('content and plurals follow the active language', async () => {
     await changeLanguage('ptBR');
     assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 0 }), '0 exercício');
     assert.equal(i18n.t('profile.weekly.exerciseCount', { count: 5 }), '5 exercícios');
+  } finally {
+    await i18n.changeLanguage('en');
+  }
+});
+
+test('content copied at load keeps English as its fallback, whatever language was active', async () => {
+  try {
+    // modules may load after the saved language is applied (inline requires)
+    await i18n.changeLanguage('uk');
+    const [scale] = localizeContent('exercise', [{ id: 'c-major-scale', title: 'C major scale' }], (e) => e.id, ['title']);
+    const [copy] = localizeContent('exercise', [{ id: scale.id, title: englishText(scale, 'title') }], (e) => e.id, ['title']);
+    assert.equal(copy.title, 'Гама до мажор');
+
+    await i18n.changeLanguage('en');
+    assert.equal(scale.title, 'C major scale');
+    assert.equal(copy.title, 'C major scale');
   } finally {
     await i18n.changeLanguage('en');
   }
