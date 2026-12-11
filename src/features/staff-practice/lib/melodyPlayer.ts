@@ -57,6 +57,8 @@ export interface MelodyPlayerOptions {
    * addressing that when speaker leakage is taken on properly.
    */
   gatesMicrophone?: boolean;
+  /** extra gain, read at each `start()` (see `ToneGroupOptions.boost`) */
+  boost?: () => number;
 }
 
 export function createMelodyPlayer(
@@ -92,7 +94,7 @@ export function createMelodyPlayer(
       latency = silent ? 0 : outputLatencySec();
       if (!silent) {
         voices?.cancel();
-        voices = createToneGroup({ claimsSpeaker: gatesMicrophone });
+        voices = createToneGroup({ claimsSpeaker: gatesMicrophone, boost: opts.boost?.() ?? 1 });
         for (const note of notes) {
           voices.schedule({
             midi: note.midi,

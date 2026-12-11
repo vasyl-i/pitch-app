@@ -23,6 +23,7 @@ export { StepProgress } from './StepProgress';
 export { Screen, useBottomInset } from './Screen';
 export { ScreenHeader } from './ScreenHeader';
 export { SearchField } from './SearchField';
+export { SlideIn } from './SlideIn';
 export { StatTile } from './StatTile';
 export { CalendarIcon, ExercisesIcon, NoteIcon, RhythmIcon, StarIcon, SteadyIcon, TimeIcon, TrendIcon } from './StatIcons';
 export { TextField } from './TextField';

@@ -91,7 +91,13 @@ export function planKey(now = new Date()): string {
   const input = programInput();
   const prefix = `${today}:program:${input.tier}:`;
   const current = useLessonSessionStore.getState().dayKey;
-  if (current?.startsWith(prefix) && lessonStartedOn(today)) return current;
+  // A started day keeps its snapshot whatever its key looks like: an app
+  // update may build keys (or plans) differently, and rebuilding would show
+  // today's finished steps as not started. Only a tier change rebuilds it.
+  if (current?.startsWith(`${today}:`) && lessonStartedOn(today)) {
+    const otherTier: ProgramTier = input.tier === 'premium' ? 'free' : 'premium';
+    if (!current.startsWith(`${today}:program:${otherTier}:`)) return current;
+  }
   return `${prefix}${input.level}:${[...(input.goals ?? [])].sort().join('+')}`;
 }
 

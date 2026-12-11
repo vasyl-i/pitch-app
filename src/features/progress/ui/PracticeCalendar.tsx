@@ -68,33 +68,45 @@ export function PracticeCalendar({ practicedDays }: { practicedDays: Set<string>
                 nextDisabled={viewingCurrentMonth}
             />
             <View style={styles.grid}>
-                {WEEKDAY_ORDER.map((day) => (
-                    <View key={day} style={styles.cell}>
-                        <AppText variant="small">{WEEKDAYS[day]}</AppText>
+                <View style={styles.week}>
+                    {WEEKDAY_ORDER.map((day) => (
+                        <View key={day} style={styles.cell}>
+                            <AppText variant="small">{WEEKDAYS[day]}</AppText>
+                        </View>
+                    ))}
+                </View>
+                {chunkWeeks(monthCells(cursor.year, cursor.month)).map((week, w) => (
+                    <View key={w} style={styles.week}>
+                        {week.map((day, column) => {
+                            if (day === null) return <View key={`blank-${w}-${column}`} style={styles.cell}/>;
+                            const practicedOn = (d: number | null | undefined) =>
+                                d != null && practicedDays.has(isoDay(new Date(cursor.year, cursor.month, d).getTime()));
+                            const key = isoDay(new Date(cursor.year, cursor.month, day).getTime());
+                            const practiced = practicedDays.has(key);
+                            // a run of practiced days joins up within its week row
+                            return (
+                                <DayCell
+                                    key={key}
+                                    day={day}
+                                    practiced={practiced}
+                                    today={key === todayKey}
+                                    linkBefore={practiced && practicedOn(week[column - 1])}
+                                    linkAfter={practiced && practicedOn(week[column + 1])}
+                                />
+                            );
+                        })}
                     </View>
                 ))}
-                {monthCells(cursor.year, cursor.month).map((day, i, cells) => {
-                    if (day === null) return <View key={`blank-${i}`} style={styles.cell}/>;
-                    const practicedOn = (d: number | null) =>
-                        d !== null && practicedDays.has(isoDay(new Date(cursor.year, cursor.month, d).getTime()));
-                    const key = isoDay(new Date(cursor.year, cursor.month, day).getTime());
-                    const practiced = practicedDays.has(key);
-                    // a run of practiced days joins up within its week row
-                    const column = i % 7;
-                    return (
-                        <DayCell
-                            key={key}
-                            day={day}
-                            practiced={practiced}
-                            today={key === todayKey}
-                            linkBefore={practiced && column > 0 && practicedOn(cells[i - 1])}
-                            linkAfter={practiced && column < 6 && practicedOn(cells[i + 1])}
-                        />
-                    );
-                })}
             </View>
         </View>
     );
+}
+
+/** split the padded cells into rows of seven */
+function chunkWeeks(cells: (number | null)[]): (number | null)[][] {
+    const weeks: (number | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    return weeks;
 }
 
 function MonthHeader({ title, onPrevious, onNext, nextDisabled }: {
@@ -171,8 +183,11 @@ const styles = StyleSheet.create({
     headerText: { textAlign: 'right', alignSelf: "flex-start", flex: 1, paddingHorizontal: 10 },
     pressed: { opacity: 0.6 },
     disabled: { opacity: 0.25 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
-    cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: CELL_PADDING },
+    grid: { marginTop: 10 },
+    // a row per week with flex cells: 7 × `${100 / 7}%` widths rounded to device
+    // pixels can sum past the row (moto g05), and flexWrap then pushed Sunday down
+    week: { flexDirection: 'row' },
+    cell: { flex: 1, alignItems: 'center', paddingVertical: CELL_PADDING },
     day: { width: DAY_SIZE, height: DAY_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill },
     link: {
         position: 'absolute',

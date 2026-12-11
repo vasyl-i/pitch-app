@@ -26,6 +26,13 @@ import { schedulePianoNote, type PianoVoice } from './pianoSampler';
  */
 const PLATFORM_GAIN = Platform.OS === 'android' ? 1.8 : 1;
 
+/**
+ * The most gain a boosted group may reach. The instrument samples peak at
+ * -8 dBFS or lower (piano is the loudest), so 2x still leaves a single voice
+ * clear of clipping.
+ */
+const MAX_BOOSTED_GAIN = 2;
+
 let sharedCtx: AudioContext | null = null;
 
 /** The process-wide output context, created on first use. */
@@ -78,11 +85,17 @@ export interface ToneGroupOptions {
    * exists to prevent.
    */
   claimsSpeaker?: boolean;
+  /**
+   * Extra gain on top of the usual (capped at 1) volume, up to
+   * `MAX_BOOSTED_GAIN`. For output that plays while the mic records: iOS's
+   * `playAndRecord` session is much quieter on the speaker than `playback`.
+   */
+  boost?: number;
 }
 
 interface SampleVoice { voice: PianoVoice; stopAt: number }
 
-export function createToneGroup({ claimsSpeaker = true }: ToneGroupOptions = {}): ToneGroup {
+export function createToneGroup({ claimsSpeaker = true, boost = 1 }: ToneGroupOptions = {}): ToneGroup {
   const ctx = audioContext();
   let voices: SampleVoice[] = [];
   // this group's contribution to the global "speaker is busy" horizon, which
@@ -96,7 +109,7 @@ export function createToneGroup({ claimsSpeaker = true }: ToneGroupOptions = {})
   return {
     schedule({ midi, at, duration, volume, attack = 0.04, release = 0.12 }) {
       const prefs = getSoundPrefs();
-      const scaledVolume = Math.min(volume * prefs.volume * PLATFORM_GAIN, 1);
+      const scaledVolume = Math.min(Math.min(volume * prefs.volume * PLATFORM_GAIN, 1) * boost, MAX_BOOSTED_GAIN);
 
       const pv = schedulePianoNote(midi, at, duration, scaledVolume, attack, release, prefs.soundType);
       if (pv) {

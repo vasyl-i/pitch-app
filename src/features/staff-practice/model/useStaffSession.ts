@@ -8,7 +8,7 @@
  * and tearing everything down on unmount.
  */
 import { useEffect, useRef } from 'react';
-import { InteractionManager } from 'react-native';
+import { InteractionManager, Platform } from 'react-native';
 import { AudioManager } from 'react-native-audio-api';
 import { categoryRepeats, demoNotes, isSemiOccluded, soundedNotes, type Exercise, type PhraseSummary } from '@/entities/exercise';
 import { recordObservedNote } from '@/entities/profile';
@@ -34,6 +34,19 @@ export interface StaffSessionControls {
 const CUE_DELAY_SEC = 0.25;
 /** long enough to lock onto, short enough to be gone well before the mic opens */
 const CUE_DURATION_SEC = 0.9;
+
+/**
+ * How much louder the sing-along accompaniment plays on the iPhone speaker.
+ * While the mic records, iOS runs the `playAndRecord` session, which is far
+ * quieter on the speaker than the `playback` session the Listen stage uses.
+ * This lifts it back to a little under the Listen level, not all the way, so
+ * the mic hears less of the guide. Headphones need no lift.
+ */
+const SPEAKER_SING_ALONG_BOOST = 2;
+
+/** the accompaniment's boost for the current output route */
+const singAlongBoost = () =>
+  Platform.OS === 'ios' && !useStaffStore.getState().outputIsolated ? SPEAKER_SING_ALONG_BOOST : 1;
 
 /**
  * Whether the "your turn" card sounds the first note. Scales and arpeggios
@@ -120,6 +133,7 @@ export function useStaffSession(exercise: Exercise, rate = 1, { singAlongOnly, l
       rate,
       volume: 0.85,
       gatesMicrophone: false,
+      boost: singAlongBoost,
     });
     const solo = createMelodyPlayer(exercise.notes, () => controller.phraseFinished(), {
       rate,

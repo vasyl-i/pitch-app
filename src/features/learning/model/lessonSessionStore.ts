@@ -13,6 +13,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { mmkvStorage } from '@/shared/lib/storage';
 import type { RoundScore } from '@/features/ear-training';
 import { activityById, CATALOG } from '../lib/catalog';
+import { carryProgress } from '../lib/carryProgress';
 import type { ActivityKind, DailyLesson, LessonFinale, LessonSlot } from './types';
 
 /**
@@ -141,15 +142,22 @@ export const useLessonSessionStore = create<LessonSessionState>()(
         const sameDay = prev.planDate === lesson.dayKey;
         // what the singer added today stays through a rebuild
         const steps = insertBeforeFinale(generated, sameDay ? prev.steps.filter((s) => isExtraSlot(s.slot)) : []);
-        const survives = (slot: LessonSlot) => {
-          const before = prev.steps.find((s) => s.slot === slot);
-          const after = steps.find((s) => s.slot === slot);
-          return !!before && !!after && before.kind === after.kind && before.activityId === after.activityId;
-        };
-        const completedSlots = sameDay ? prev.completedSlots.filter(survives) : [];
-        const partialProgress = sameDay
-          ? Object.fromEntries(Object.entries(prev.partialProgress).filter(([slot]) => survives(slot as LessonSlot)))
-          : {};
+        // new slot → the old slot whose progress it inherits. Matched by
+        // exercise, not only by slot: a rebuild (tier change, or a newer app
+        // version generating differently) may move an exercise to another slot
+        const carried = sameDay ? carryProgress(prev, steps) : new Map<LessonSlot, LessonSlot>();
+        const completedSlots = steps
+          .filter((s) => {
+            const from = carried.get(s.slot);
+            return from !== undefined && prev.completedSlots.includes(from);
+          })
+          .map((s) => s.slot);
+        const partialProgress: Record<string, PartialProgress> = {};
+        for (const s of steps) {
+          const from = carried.get(s.slot);
+          const partial = from && prev.partialProgress[from];
+          if (partial && !completedSlots.includes(s.slot)) partialProgress[s.slot] = partial;
+        }
 
         set({
           dayKey,

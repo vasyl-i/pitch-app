@@ -3,7 +3,7 @@
  * and the primary entry point into daily practice.
  */
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { AppText, Screen, TabTitleRow } from '@/shared/ui';
+import { AppText, Screen, SlideIn, TabTitleRow } from '@/shared/ui';
 import { useTranslation } from '@/shared/i18n';
 import { spacing } from '@/shared/theme';
 import { useFloatingTabBarClearance } from '@/app/navigation/FloatingTabBar';
@@ -18,7 +18,6 @@ import { TodayExerciseList } from './ui/TodayExerciseList';
 import { useTodayOverview } from './useTodayOverview';
 import { useDevMenuTap, useStepPress } from './useStepPress';
 import LottieView from 'lottie-react-native';
-import Animated, { FadeInRight } from 'react-native-reanimated';
 
 export function TodayScreen({ navigation }: HomeScreenProps<'Today'>) {
   const { t } = useTranslation();
@@ -32,21 +31,21 @@ export function TodayScreen({ navigation }: HomeScreenProps<'Today'>) {
   return (
     <Screen noHorizontalPadding noBottomPadding>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}>
-        <Animated.View entering={FadeInRight}>
+        <SlideIn>
         <TabTitleRow>
           <Pressable onPress={onHeadingTap}>
             <AppText variant="title">{t('home.heading')}</AppText>
           </Pressable>
         </TabTitleRow>
-        </Animated.View>
+        </SlideIn>
 
         {/* same gap under the heading as on Account, so the banner holds still across tabs */}
-        <Animated.View entering={FadeInRight.delay(100)}>
+        <SlideIn delay={100}>
         <VocalMonitorBanner onPress={() => navigation.navigate('VocalMonitor')} style={styles.banner} />
-        </Animated.View>
-        <Animated.View entering={FadeInRight.delay(200)}>
+        </SlideIn>
+        <SlideIn delay={200}>
         <ProgressSection accuracy={overall.accuracy} streak={overall.streak} practiceTime={overall.time} />
-        </Animated.View>
+        </SlideIn>
 
         <View style={styles.plan}>
           {firstDayPending && <FirstDayBanner style={styles.firstDay} />}

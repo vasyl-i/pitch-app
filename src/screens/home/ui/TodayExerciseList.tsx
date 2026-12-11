@@ -8,13 +8,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { GuidedStep, LessonSlot } from '@/features/learning';
 import { useLessonSessionStore } from '@/features/learning';
 import type { TodayExerciseStat } from '@/features/progress';
-import { AppText } from '@/shared/ui';
+import { AppText, SlideIn } from '@/shared/ui';
 import { spacing } from '@/shared/theme';
 import { formatApproxDuration, useTranslation } from '@/shared/i18n';
 import { todayColor } from '../todayPalette';
 import { ExerciseRow, stepSeconds } from './ExerciseRow';
 import { PillButton } from './PillButton';
-import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 type StepStatus = 'completed' | 'in-progress' | 'ready' | 'upcoming';
 
@@ -56,9 +55,9 @@ export function TodayExerciseList({
 
     return (
         <View>
-            <Animated.View entering={FadeInRight.delay(delay + 100)}>
+            <SlideIn delay={delay + 100}>
             <View style={styles.header}>
-                <AppText variant="label" weight="medium" color={todayColor.ink}>
+                <AppText variant="label" weight="medium" color={todayColor.ink} numberOfLines={1} style={styles.headerTitle}>
                     {t('home.plan.title')}
                 </AppText>
                 <AppText variant="small" weight="medium" color={todayColor.inkSecondary}>
@@ -66,13 +65,13 @@ export function TodayExerciseList({
                     {steps.length > 0 ? `${doneCount}/${steps.length} · ${formatApproxDuration(steps.reduce((sum, s) => sum + stepSeconds(s), 0))}` : `${doneCount}/${steps.length}`}
                 </AppText>
             </View>
-            </Animated.View>
+            </SlideIn>
 
-            <Animated.View entering={FadeInRight.delay(delay + 200)}>
+            <SlideIn delay={delay + 200}>
             <View style={styles.progressTrack}>
                 <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]}/>
             </View>
-            </Animated.View>
+            </SlideIn>
 
             <View style={styles.rows}>
                 {!planReady && steps.length === 0 ? (
@@ -81,7 +80,7 @@ export function TodayExerciseList({
                     </AppText>
                 ) : (
                     steps.map((step, i) => (
-                        <Animated.View key={step.slot} entering={FadeInRight.delay(delay + 300 + (100 * (i + 1)))}>
+                        <SlideIn key={step.slot} delay={delay + 300 + (100 * (i + 1))}>
                             <ExerciseRow
                                 step={step}
                                 status={statusOf(step)}
@@ -90,12 +89,12 @@ export function TodayExerciseList({
                                 partialRounds={partialProgress[step.slot]?.completedRounds}
                                 onPress={() => onStepPress(step)}
                             />
-                        </Animated.View>
+                        </SlideIn>
                     ))
                 )}
             </View>
 
-            <Animated.View entering={FadeInDown.delay(300 + steps.length * 100 + 200)}>
+            <SlideIn from="bottom" delay={300 + steps.length * 100 + 200}>
             <View style={styles.cta}>
                 {allDone ? (
                     <View style={styles.complete}>
@@ -112,13 +111,14 @@ export function TodayExerciseList({
                     />
                 )}
             </View>
-            </Animated.View>
+            </SlideIn>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+    headerTitle: { flexShrink: 1 },
     progressTrack: {
         height: 3,
         borderRadius: 1.5,
